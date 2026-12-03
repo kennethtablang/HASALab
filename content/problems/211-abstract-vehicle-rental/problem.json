@@ -1,0 +1,19 @@
+{
+  "id": 211,
+  "title": "Vehicle Rental",
+  "topic": "O11",
+  "difficulty": "Hard",
+  "bloom": 3,
+  "languages": [
+    "python",
+    "csharp",
+    "java",
+    "cpp",
+    "php",
+    "javascript"
+  ],
+  "samples": [
+    "01",
+    "02"
+  ]
+}

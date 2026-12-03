@@ -1,0 +1,19 @@
+{
+  "id": 201,
+  "title": "Book Record",
+  "topic": "O1",
+  "difficulty": "Easy",
+  "bloom": 3,
+  "languages": [
+    "python",
+    "csharp",
+    "java",
+    "cpp",
+    "php",
+    "javascript"
+  ],
+  "samples": [
+    "01",
+    "02"
+  ]
+}

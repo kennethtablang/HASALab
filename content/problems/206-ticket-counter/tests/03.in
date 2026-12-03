@@ -1,0 +1,10 @@
+9
+new A
+new B
+new C
+reset
+new D
+info 2
+info 4
+count
+info 3

@@ -1,0 +1,10 @@
+# Build output
+bin/
+obj/
+publish/
+*.user
+.vs/
+TestResults/
+
+# Portable compilers (§4.1) - fetched with tools/Get-Toolchains.ps1, packaged by the installer
+/toolchains/

@@ -1,0 +1,11 @@
+{
+  "id": 105,
+  "title": "Seconds to Hours, Minutes and Seconds",
+  "topic": "P3",
+  "difficulty": "Easy",
+  "bloom": 3,
+  "samples": [
+    "01",
+    "02"
+  ]
+}

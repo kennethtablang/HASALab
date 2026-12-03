@@ -1,0 +1,15 @@
+4
+invoice|A|1|99
+invoice|B|1000|10000
+subscription|Gym|1500|12
+salary|Cara|1000000
+9
+list
+discount 0
+discount 51
+discount 50
+list
+discount 1
+total
+largest
+discount -5

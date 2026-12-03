@@ -1,0 +1,11 @@
+{
+  "id": 101,
+  "title": "Hello, HASA!",
+  "topic": "P1",
+  "difficulty": "SuperEasy",
+  "bloom": 3,
+  "samples": [
+    "01",
+    "02"
+  ]
+}

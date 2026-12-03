@@ -1,0 +1,11 @@
+{
+  "id": 114,
+  "title": "Tower of Hanoi",
+  "topic": "P10",
+  "difficulty": "Hard",
+  "bloom": 3,
+  "samples": [
+    "01",
+    "02"
+  ]
+}

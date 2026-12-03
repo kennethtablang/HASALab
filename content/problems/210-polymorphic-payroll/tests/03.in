@@ -1,0 +1,6 @@
+5
+hourly|Exact|100|160
+hourly|Odd|101|161
+hourly|Under|99|0
+commission|NoSales|5000|0|50
+salaried|Boss|26000

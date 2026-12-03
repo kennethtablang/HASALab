@@ -1,0 +1,8 @@
+777 50
+6
+withdraw 1 1
+withdraw 2 1
+withdraw 3 1
+withdraw 777 1
+deposit 10
+balance 777

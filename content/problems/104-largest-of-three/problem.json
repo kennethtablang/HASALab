@@ -1,0 +1,11 @@
+{
+  "id": 104,
+  "title": "Largest of Three",
+  "topic": "P5",
+  "difficulty": "Easy",
+  "bloom": 3,
+  "samples": [
+    "01",
+    "02"
+  ]
+}

@@ -1,0 +1,11 @@
+{
+  "id": 111,
+  "title": "Primes in a Range",
+  "topic": "P6",
+  "difficulty": "MidAverage",
+  "bloom": 3,
+  "samples": [
+    "01",
+    "02"
+  ]
+}

@@ -1,0 +1,11 @@
+{
+  "id": 106,
+  "title": "Sum of Even Numbers",
+  "topic": "P6",
+  "difficulty": "Mild",
+  "bloom": 3,
+  "samples": [
+    "01",
+    "02"
+  ]
+}

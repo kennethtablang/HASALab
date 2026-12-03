@@ -1,0 +1,19 @@
+{
+  "id": 210,
+  "title": "Polymorphic Payroll",
+  "topic": "O10",
+  "difficulty": "MidAverage",
+  "bloom": 3,
+  "languages": [
+    "python",
+    "csharp",
+    "java",
+    "cpp",
+    "php",
+    "javascript"
+  ],
+  "samples": [
+    "01",
+    "02"
+  ]
+}

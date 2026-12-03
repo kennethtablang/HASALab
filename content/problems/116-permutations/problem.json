@@ -1,0 +1,11 @@
+{
+  "id": 116,
+  "title": "All Permutations",
+  "topic": "P10",
+  "difficulty": "Hard",
+  "bloom": 3,
+  "samples": [
+    "01",
+    "02"
+  ]
+}

@@ -1,0 +1,362 @@
+<Window x:Class="HasaLab.Student.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        xmlns:avalon="http://icsharpcode.net/sharpdevelop/avalonedit"
+        xmlns:vm="clr-namespace:HasaLab.Student.ViewModels"
+        xmlns:views="clr-namespace:HasaLab.Student.Views"
+        mc:Ignorable="d"
+        d:DataContext="{d:DesignInstance Type=vm:WorkspaceViewModel}"
+        Title="HASA Student" Width="1360" Height="840" MinWidth="960" MinHeight="600"
+        WindowStartupLocation="CenterScreen" Background="{DynamicResource Canvas}" Foreground="{DynamicResource Ink}"
+        FontFamily="Segoe UI" FontSize="13">
+    <Window.Resources>
+        <views:NullToVisibilityConverter x:Key="NullToVisibility" />
+        <views:InverseBoolToVisibilityConverter x:Key="InverseBoolToVisibility" />
+        <Style x:Key="CaptionButton" TargetType="Button">
+            <Setter Property="WindowChrome.IsHitTestVisibleInChrome" Value="True" />
+            <Setter Property="Width" Value="46" />
+            <Setter Property="Foreground" Value="#CBD5E1" />
+            <Setter Property="FontFamily" Value="Segoe MDL2 Assets" />
+            <Setter Property="FontSize" Value="10" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bd" Background="Transparent">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource TopBarHover}" />
+                                <Setter Property="Foreground" Value="White" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="CloseCaptionButton" TargetType="Button" BasedOn="{StaticResource CaptionButton}">
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bd" Background="Transparent">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="#E81123" />
+                                <Setter Property="Foreground" Value="White" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </Window.Resources>
+    <WindowChrome.WindowChrome>
+        <!-- No Windows title bar: the dark app bar (48 px) is the caption; resize borders and snap still work -->
+        <WindowChrome CaptionHeight="48" ResizeBorderThickness="6" GlassFrameThickness="0"
+                      CornerRadius="0" UseAeroCaptionButtons="False" />
+    </WindowChrome.WindowChrome>
+    <Window.InputBindings>
+        <KeyBinding Gesture="Ctrl+Enter" Command="{Binding RunCommand}" />
+        <KeyBinding Gesture="Ctrl+OemQuotes" Command="{Binding RunCommand}" />
+    </Window.InputBindings>
+
+    <Grid x:Name="RootGrid">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <!-- ── Top bar ─────────────────────────────────────────────────────── -->
+        <Border Background="{DynamicResource TopBar}" Padding="16,0,0,0" Height="48">
+            <DockPanel LastChildFill="False">
+                <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" VerticalAlignment="Center">
+                    <TextBlock Text="HASA" Foreground="#5EEAD4" FontWeight="Bold" FontSize="15" />
+                    <TextBlock Text=" Student" Foreground="White" FontSize="15" />
+                    <Rectangle Width="1" Height="20" Fill="{DynamicResource TopBarDivider}" Margin="16,0" />
+                    <TextBlock Text="◀ Problems" Foreground="#64748B" ToolTip="The problem list arrives with HASA Hub sessions" />
+                    <TextBlock Foreground="White" FontWeight="SemiBold" Margin="16,0,0,0">
+                        <Run Text="{Binding Problem.Code, Mode=OneWay}" /><Run Text=" · " /><Run Text="{Binding Problem.Title, Mode=OneWay}" />
+                    </TextBlock>
+                    <Border CornerRadius="10" Padding="9,2" Margin="12,0,0,0" Background="{Binding DifficultyColor}">
+                        <TextBlock Text="{Binding DifficultyName}" Foreground="White" FontSize="11" FontWeight="SemiBold" />
+                    </Border>
+                    <TextBlock Text="{Binding TopicLabel}" Foreground="#94A3B8" Margin="10,0,0,0" />
+                </StackPanel>
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                    <Button Style="{StaticResource CaptionButton}" Content="{Binding ThemeIcon}" FontSize="14"
+                            ToolTip="{Binding ThemeToolTip}" Command="{Binding ToggleThemeCommand}" />
+                    <Rectangle Width="1" Height="20" Fill="{DynamicResource TopBarDivider}" Margin="4,0" />
+                    <Button Style="{StaticResource CaptionButton}" Content="&#xE921;" ToolTip="Minimize" Click="Minimize_Click" />
+                    <Button x:Name="MaximizeButton" Style="{StaticResource CaptionButton}" Content="&#xE922;" ToolTip="Maximize" Click="MaximizeRestore_Click" />
+                    <Button Style="{StaticResource CloseCaptionButton}" Content="&#xE8BB;" ToolTip="Close" Click="Close_Click" />
+                </StackPanel>
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,12,0">
+                    <Ellipse Width="8" Height="8" Fill="#F59E0B" Margin="0,0,6,0" />
+                    <TextBlock Text="Practice · not connected to HASA Hub" Foreground="#CBD5E1" />
+                </StackPanel>
+            </DockPanel>
+        </Border>
+
+        <!-- ── Warning banner (toolchain problems) ─────────────────────────── -->
+        <Border Grid.Row="1" Background="{DynamicResource WarningPanel}" BorderBrush="{DynamicResource WarningBorder}" BorderThickness="0,0,0,1" Padding="16,8"
+                Visibility="{Binding Warning, Converter={StaticResource NullToVisibility}}">
+            <TextBlock Text="{Binding Warning}" Foreground="{DynamicResource WarningText}" TextWrapping="Wrap" />
+        </Border>
+
+        <Grid Grid.Row="2" Margin="8">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="2*" MinWidth="280" />
+                <ColumnDefinition Width="8" />
+                <ColumnDefinition Width="3*" MinWidth="420" />
+            </Grid.ColumnDefinitions>
+
+            <!-- ── Description ─────────────────────────────────────────────── -->
+            <Border Style="{StaticResource Pane}">
+                <DockPanel>
+                    <Border DockPanel.Dock="Top" BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1" Padding="16,10">
+                        <TextBlock Text="Description" FontWeight="SemiBold" />
+                    </Border>
+                    <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="20,16">
+                        <StackPanel>
+                            <TextBlock FontSize="20" FontWeight="SemiBold" TextWrapping="Wrap">
+                                <Run Text="{Binding Problem.Code, Mode=OneWay}" /><Run Text=". " /><Run Text="{Binding Problem.Title, Mode=OneWay}" />
+                            </TextBlock>
+                            <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
+                                <Border CornerRadius="10" Padding="9,2" Background="{Binding DifficultyColor}">
+                                    <TextBlock Text="{Binding DifficultyName}" Foreground="White" FontSize="11" FontWeight="SemiBold" />
+                                </Border>
+                                <Border CornerRadius="10" Padding="9,2" Margin="8,0,0,0" Background="{DynamicResource BadgeNeutral}">
+                                    <TextBlock Text="{Binding TopicLabel}" Foreground="{DynamicResource InkSoft}" FontSize="11" />
+                                </Border>
+                            </StackPanel>
+
+                            <TextBlock Text="{Binding Problem.Statement}" TextWrapping="Wrap" FontSize="14" LineHeight="22" Margin="0,16,0,0" />
+
+                            <ItemsControl ItemsSource="{Binding Samples}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <StackPanel>
+                                            <TextBlock Text="{Binding Title}" Style="{StaticResource SectionLabel}" FontSize="13" Foreground="{DynamicResource Ink}" />
+                                            <Border BorderBrush="{DynamicResource Line}" BorderThickness="2,0,0,0" Padding="12,2">
+                                                <StackPanel>
+                                                    <TextBlock Text="Input" FontWeight="SemiBold" />
+                                                    <TextBlock Text="{Binding Input}" FontFamily="{StaticResource CodeFont}" Margin="0,2,0,0" />
+                                                    <TextBlock Text="Output" FontWeight="SemiBold" Margin="0,8,0,0" />
+                                                    <TextBlock Text="{Binding Expected}" FontFamily="{StaticResource CodeFont}" Margin="0,2,0,0" />
+                                                    <TextBlock Text="{Binding Explanation}" Foreground="{DynamicResource InkSoft}" Margin="0,4,0,0" TextWrapping="Wrap"
+                                                               Visibility="{Binding Explanation, Converter={StaticResource NullToVisibility}}" />
+                                                </StackPanel>
+                                            </Border>
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+
+                            <TextBlock Text="Constraints" Style="{StaticResource SectionLabel}" FontSize="13" Foreground="{DynamicResource Ink}" />
+                            <ItemsControl ItemsSource="{Binding Problem.Constraints}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <TextBlock Margin="0,2">
+                                            <Run Text="•  " Foreground="{DynamicResource InkFaint}" /><Run Text="{Binding Mode=OneWay}" />
+                                        </TextBlock>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
+                    </ScrollViewer>
+                </DockPanel>
+            </Border>
+
+            <GridSplitter Grid.Column="1" Width="8" HorizontalAlignment="Stretch" Background="Transparent" />
+
+            <Grid Grid.Column="2">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="*" MinHeight="200" />
+                    <RowDefinition Height="8" />
+                    <RowDefinition Height="300" MinHeight="160" />
+                </Grid.RowDefinitions>
+
+                <!-- ── Code editor ─────────────────────────────────────────── -->
+                <Border Style="{StaticResource Pane}">
+                    <DockPanel>
+                        <Border DockPanel.Dock="Top" BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1" Padding="10,6">
+                            <DockPanel>
+                                <ComboBox DockPanel.Dock="Left" Width="190" AutomationProperties.AutomationId="LanguagePicker" ItemsSource="{Binding Languages}"
+                                          SelectedItem="{Binding SelectedLanguage}"
+                                          ToolTip="Language" VerticalContentAlignment="Center" Padding="8,4" />
+                                <Button DockPanel.Dock="Right" Content="⟲ Reset" Style="{StaticResource GhostButton}"
+                                        Command="{Binding ResetCommand}" ToolTip="Restore the starter code for this language" />
+                                <TextBlock Text="Code" Foreground="{DynamicResource InkFaint}" VerticalAlignment="Center" Margin="12,0" />
+                            </DockPanel>
+                        </Border>
+                        <avalon:TextEditor x:Name="Editor"
+                                           Document="{Binding Document}"
+                                           SyntaxHighlighting="{Binding Highlighting}"
+                                           ShowLineNumbers="True"
+                                           FontFamily="{StaticResource CodeFont}" FontSize="14"
+                                           LineNumbersForeground="{DynamicResource EditorLineNumbers}"
+                                           Background="{DynamicResource EditorBackground}" Foreground="{DynamicResource EditorForeground}"
+                                           Padding="6,8,0,0"
+                                           HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto">
+                            <avalon:TextEditor.Options>
+                                <avalon:TextEditorOptions ConvertTabsToSpaces="True" IndentationSize="4"
+                                                          HighlightCurrentLine="True" EnableHyperlinks="False"
+                                                          EnableEmailHyperlinks="False" />
+                            </avalon:TextEditor.Options>
+                        </avalon:TextEditor>
+                    </DockPanel>
+                </Border>
+
+                <GridSplitter Grid.Row="1" Height="8" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Background="Transparent" />
+
+                <!-- ── Testcase / Test Result ──────────────────────────────── -->
+                <Border Grid.Row="2" Style="{StaticResource Pane}">
+                    <Grid>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="*" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
+
+                        <TabControl SelectedIndex="{Binding SelectedBottomTab}" BorderThickness="0,1,0,0"
+                                    BorderBrush="{DynamicResource Line}" Background="Transparent" Padding="0">
+                            <TabItem Header="Testcase">
+                                <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="14,10">
+                                    <StackPanel>
+                                        <ListBox Style="{StaticResource Chips}" ItemsSource="{Binding Samples}"
+                                                 SelectedItem="{Binding SelectedSample}">
+                                            <ListBox.ItemTemplate>
+                                                <DataTemplate>
+                                                    <TextBlock Text="{Binding Label}" />
+                                                </DataTemplate>
+                                            </ListBox.ItemTemplate>
+                                        </ListBox>
+                                        <TextBlock Text="Input" Style="{StaticResource SectionLabel}" />
+                                        <TextBox Style="{StaticResource CodeBlock}" Text="{Binding SelectedSample.Input, Mode=OneWay}" />
+
+                                        <CheckBox Content="Also run with custom input" IsChecked="{Binding UseCustomInput}" Margin="0,14,0,6" />
+                                        <TextBox Style="{StaticResource CodeBlock}" IsReadOnly="False" AcceptsReturn="True" Background="{DynamicResource InputBackground}"
+                                                 Text="{Binding CustomInput, UpdateSourceTrigger=PropertyChanged}"
+                                                 IsEnabled="{Binding UseCustomInput}" MinHeight="54" />
+                                    </StackPanel>
+                                </ScrollViewer>
+                            </TabItem>
+
+                            <TabItem Header="Test Result">
+                                <Grid Margin="14,10">
+                                    <TextBlock Text="Run your code to see results here." Foreground="{DynamicResource InkFaint}"
+                                               HorizontalAlignment="Center" VerticalAlignment="Center"
+                                               Visibility="{Binding HasResult, Converter={StaticResource InverseBoolToVisibility}}" />
+
+                                    <ScrollViewer VerticalScrollBarVisibility="Auto"
+                                                  Visibility="{Binding HasResult, Converter={StaticResource BoolToVisibility}}">
+                                        <StackPanel>
+                                            <StackPanel Orientation="Horizontal">
+                                                <TextBlock Text="{Binding ResultTitle}" FontSize="18" FontWeight="SemiBold">
+                                                    <TextBlock.Style>
+                                                        <Style TargetType="TextBlock">
+                                                            <Setter Property="Foreground" Value="{DynamicResource Fail}" />
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding ResultPassed}" Value="True">
+                                                                    <Setter Property="Foreground" Value="{DynamicResource Pass}" />
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </TextBlock.Style>
+                                                </TextBlock>
+                                                <TextBlock Text="{Binding ResultSummary}" Foreground="{DynamicResource InkSoft}" VerticalAlignment="Bottom" Margin="12,0,0,2" />
+                                            </StackPanel>
+
+                                            <!-- Compile errors with clickable line numbers -->
+                                            <Border Margin="0,10,0,0" Background="{DynamicResource ErrorPanel}" CornerRadius="6" Padding="10,8"
+                                                    Visibility="{Binding HasCompileError, Converter={StaticResource BoolToVisibility}}">
+                                                <ItemsControl ItemsSource="{Binding CompileMessages}">
+                                                    <ItemsControl.ItemTemplate>
+                                                        <DataTemplate>
+                                                            <DockPanel Margin="0,1">
+                                                                <Button DockPanel.Dock="Left" Style="{StaticResource LinkButton}" Margin="0,0,10,0"
+                                                                        Command="{Binding DataContext.GoToLineCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                                        CommandParameter="{Binding Line}"
+                                                                        Visibility="{Binding Line, Converter={StaticResource NullToVisibility}}">
+                                                                    <TextBlock Foreground="{DynamicResource Brand}" TextDecorations="Underline">
+                                                                        <Run Text="Line" /> <Run Text="{Binding Line, Mode=OneWay}" />
+                                                                    </TextBlock>
+                                                                </Button>
+                                                                <TextBlock Text="{Binding Text}" FontFamily="{StaticResource CodeFont}" Foreground="{DynamicResource ErrorText}" TextWrapping="Wrap" />
+                                                            </DockPanel>
+                                                        </DataTemplate>
+                                                    </ItemsControl.ItemTemplate>
+                                                </ItemsControl>
+                                            </Border>
+
+                                            <!-- Per-case results -->
+                                            <StackPanel Visibility="{Binding HasCompileError, Converter={StaticResource InverseBoolToVisibility}}" Margin="0,8,0,0">
+                                                <ListBox Style="{StaticResource Chips}" ItemsSource="{Binding CaseResults}"
+                                                         SelectedItem="{Binding SelectedCaseResult}">
+                                                    <ListBox.ItemTemplate>
+                                                        <DataTemplate>
+                                                            <StackPanel Orientation="Horizontal">
+                                                                <Ellipse x:Name="Dot" Width="7" Height="7" Fill="{DynamicResource InkFaint}" Margin="0,0,7,0" />
+                                                                <TextBlock Text="{Binding Label}" />
+                                                            </StackPanel>
+                                                            <DataTemplate.Triggers>
+                                                                <DataTrigger Binding="{Binding Passed}" Value="True">
+                                                                    <Setter TargetName="Dot" Property="Fill" Value="{DynamicResource Pass}" />
+                                                                </DataTrigger>
+                                                                <DataTrigger Binding="{Binding Passed}" Value="False">
+                                                                    <Setter TargetName="Dot" Property="Fill" Value="{DynamicResource Fail}" />
+                                                                </DataTrigger>
+                                                            </DataTemplate.Triggers>
+                                                        </DataTemplate>
+                                                    </ListBox.ItemTemplate>
+                                                </ListBox>
+
+                                                <StackPanel DataContext="{Binding SelectedCaseResult}"
+                                                            Visibility="{Binding Converter={StaticResource NullToVisibility}}">
+                                                    <TextBlock Style="{StaticResource SectionLabel}">
+                                                        <Run Text="{Binding Verdict, Mode=OneWay}" /><Run Text=" · " /><Run Text="{Binding RuntimeMs, Mode=OneWay}" /><Run Text=" ms" />
+                                                    </TextBlock>
+                                                    <TextBlock Text="Input" Style="{StaticResource SectionLabel}" Margin="0,4,0,6" />
+                                                    <TextBox Style="{StaticResource CodeBlock}" Text="{Binding Input, Mode=OneWay}" />
+                                                    <TextBlock Text="Output" Style="{StaticResource SectionLabel}" />
+                                                    <TextBox Style="{StaticResource CodeBlock}" Text="{Binding Output, Mode=OneWay}" />
+                                                    <StackPanel Visibility="{Binding Expected, Converter={StaticResource NullToVisibility}}">
+                                                        <TextBlock Text="Expected" Style="{StaticResource SectionLabel}" />
+                                                        <TextBox Style="{StaticResource CodeBlock}" Text="{Binding Expected, Mode=OneWay}" />
+                                                    </StackPanel>
+                                                    <StackPanel Visibility="{Binding Stderr, Converter={StaticResource NullToVisibility}}">
+                                                        <TextBlock Text="Error output" Style="{StaticResource SectionLabel}" />
+                                                        <TextBox Style="{StaticResource CodeBlock}" Text="{Binding Stderr, Mode=OneWay}" Foreground="{DynamicResource ErrorText}" />
+                                                    </StackPanel>
+                                                </StackPanel>
+                                            </StackPanel>
+                                        </StackPanel>
+                                    </ScrollViewer>
+                                </Grid>
+                            </TabItem>
+                        </TabControl>
+
+                        <!-- Action bar -->
+                        <Border Grid.Row="1" BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0" Padding="12,8">
+                            <DockPanel LastChildFill="False">
+                                <TextBlock DockPanel.Dock="Left" Text="Running…" Foreground="{DynamicResource InkSoft}" VerticalAlignment="Center"
+                                           Visibility="{Binding IsRunning, Converter={StaticResource BoolToVisibility}}" />
+                                <TextBlock DockPanel.Dock="Left" Text="Ctrl+Enter to run" Foreground="{DynamicResource InkFaint}" VerticalAlignment="Center"
+                                           Visibility="{Binding IsRunning, Converter={StaticResource InverseBoolToVisibility}}" />
+                                <Button DockPanel.Dock="Right" Content="⬆ Submit" Style="{StaticResource PrimaryButton}" Margin="8,0,0,0"
+                                        IsEnabled="False" ToolTipService.ShowOnDisabled="True"
+                                        ToolTip="Submit is available during a session with HASA Hub" />
+                                <Button DockPanel.Dock="Right" Content="▶ Run" Style="{StaticResource ButtonBase}" AutomationProperties.AutomationId="RunButton"
+                                        Command="{Binding RunCommand}" ToolTip="Run against the sample cases (Ctrl+Enter). Doesn't count as a submission." />
+                            </DockPanel>
+                        </Border>
+                    </Grid>
+                </Border>
+            </Grid>
+        </Grid>
+    </Grid>
+</Window>

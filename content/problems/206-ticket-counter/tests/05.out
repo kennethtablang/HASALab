@@ -1,0 +1,12 @@
+Ticket #1 issued to P1
+Ticket #2 issued to P2
+Ticket #3 issued to P3
+Ticket #4 issued to P4
+Ticket #5 issued to P5
+Issued: 5
+Counter reset
+Ticket #1 issued to Q1
+Ticket #2 issued to Q2
+Issued: 2
+Ticket #5 belongs to P5
+Ticket #2 belongs to Q2

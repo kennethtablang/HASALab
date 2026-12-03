@@ -1,0 +1,16 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/HasaLab.Core/HasaLab.Core.csproj" />
+    <Project Path="src/HasaLab.Judge/HasaLab.Judge.csproj" />
+    <Project Path="src/HasaLab.Judge.Playground/HasaLab.Judge.Playground.csproj" />
+    <Project Path="src/HasaLab.Student/HasaLab.Student.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/HasaLab.Judge.Tests/HasaLab.Judge.Tests.csproj" />
+  </Folder>
+  <Folder Name="/Solution Items/">
+    <File Path="Directory.Build.props" />
+    <File Path="HASA-Lab-System-Specification.md" />
+    <File Path="tools/Get-Toolchains.ps1" />
+  </Folder>
+</Solution>

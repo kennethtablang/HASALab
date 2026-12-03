@@ -1,0 +1,19 @@
+{
+  "id": 212,
+  "title": "Payment Interfaces",
+  "topic": "O12",
+  "difficulty": "Hard",
+  "bloom": 3,
+  "languages": [
+    "python",
+    "csharp",
+    "java",
+    "cpp",
+    "php",
+    "javascript"
+  ],
+  "samples": [
+    "01",
+    "02"
+  ]
+}

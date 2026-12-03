@@ -1,0 +1,11 @@
+{
+  "id": 112,
+  "title": "GCD and LCM",
+  "topic": "P9",
+  "difficulty": "MidAverage",
+  "bloom": 3,
+  "samples": [
+    "01",
+    "02"
+  ]
+}

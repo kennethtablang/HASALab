@@ -1,0 +1,11 @@
+{
+  "id": 110,
+  "title": "Reverse and Rotate an Array",
+  "topic": "P7",
+  "difficulty": "Average",
+  "bloom": 3,
+  "samples": [
+    "01",
+    "02"
+  ]
+}

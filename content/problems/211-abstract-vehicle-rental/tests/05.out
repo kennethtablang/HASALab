@@ -1,0 +1,4 @@
+Vehicle is abstract: yes
+Cheapest: Truck C: 1 day(s) = 150
+Cheapest: Truck C: 2 day(s) = 200
+Cheapest: Truck C: 10 day(s) = 600

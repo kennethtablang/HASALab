@@ -1,0 +1,8 @@
+0042 100
+6
+balance 42
+balance 0042
+withdraw 0042 101
+withdraw 0042 0
+withdraw 0042 100
+balance 0042

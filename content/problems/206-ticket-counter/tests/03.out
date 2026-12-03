@@ -1,0 +1,9 @@
+Ticket #1 issued to A
+Ticket #2 issued to B
+Ticket #3 issued to C
+Counter reset
+Ticket #1 issued to D
+Ticket #2 belongs to B
+Ticket #1 belongs to D
+Issued: 1
+Ticket #3 belongs to C

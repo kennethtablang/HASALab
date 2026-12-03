@@ -1,0 +1,10 @@
+9999 1000
+8
+withdraw 1 10
+balance 2
+locked
+withdraw 3 10
+locked
+withdraw 9999 10
+balance 9999
+deposit 50

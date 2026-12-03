@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <AssemblyName>HasaStudent</AssemblyName>
+    <RootNamespace>HasaLab.Student</RootNamespace>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>   <!-- low-level keyboard hook P/Invoke (Phase 7) -->
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="AvalonEdit" Version="6.3.1.120" />
+    <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\HasaLab.Core\HasaLab.Core.csproj" />
+    <ProjectReference Include="..\HasaLab.Judge\HasaLab.Judge.csproj" />
+  </ItemGroup>
+</Project>

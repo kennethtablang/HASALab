@@ -1,0 +1,19 @@
+{
+  "id": 208,
+  "title": "School People",
+  "topic": "O8",
+  "difficulty": "Average",
+  "bloom": 3,
+  "languages": [
+    "python",
+    "csharp",
+    "java",
+    "cpp",
+    "php",
+    "javascript"
+  ],
+  "samples": [
+    "01",
+    "02"
+  ]
+}

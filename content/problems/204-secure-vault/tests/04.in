@@ -1,0 +1,11 @@
+5555 0
+9
+balance 1
+balance 2
+balance 5555
+balance 3
+balance 4
+withdraw 5555 1
+deposit 1000000
+withdraw 5555 999999
+balance 5555

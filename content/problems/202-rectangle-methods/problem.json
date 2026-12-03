@@ -1,0 +1,19 @@
+{
+  "id": 202,
+  "title": "Rectangle Methods",
+  "topic": "O2",
+  "difficulty": "Mild",
+  "bloom": 3,
+  "languages": [
+    "python",
+    "csharp",
+    "java",
+    "cpp",
+    "php",
+    "javascript"
+  ],
+  "samples": [
+    "01",
+    "02"
+  ]
+}

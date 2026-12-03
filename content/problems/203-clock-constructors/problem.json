@@ -1,0 +1,19 @@
+{
+  "id": 203,
+  "title": "Clock Constructors",
+  "topic": "O3",
+  "difficulty": "Mild",
+  "bloom": 3,
+  "languages": [
+    "python",
+    "csharp",
+    "java",
+    "cpp",
+    "php",
+    "javascript"
+  ],
+  "samples": [
+    "01",
+    "02"
+  ]
+}

@@ -1,0 +1,11 @@
+{
+  "id": 113,
+  "title": "Palindrome Checker",
+  "topic": "P8",
+  "difficulty": "MidAverage",
+  "bloom": 3,
+  "samples": [
+    "01",
+    "02"
+  ]
+}

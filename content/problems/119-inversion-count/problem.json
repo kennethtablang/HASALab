@@ -1,0 +1,12 @@
+{
+  "id": 119,
+  "title": "Counting Inversions",
+  "topic": "P7",
+  "difficulty": "SuperHard",
+  "bloom": 4,
+  "timeLimitMs": 3000,
+  "samples": [
+    "01",
+    "02"
+  ]
+}

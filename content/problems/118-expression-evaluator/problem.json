@@ -1,0 +1,11 @@
+{
+  "id": 118,
+  "title": "Expression Evaluator",
+  "topic": "P8",
+  "difficulty": "ExtraHard",
+  "bloom": 3,
+  "samples": [
+    "01",
+    "02"
+  ]
+}

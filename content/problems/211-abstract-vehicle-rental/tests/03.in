@@ -1,0 +1,15 @@
+4
+car|C-1|1000|4
+car|C-2|999|7
+truck|T-1|500|10
+motorcycle|M-1|1100
+9
+quote C-1 6
+quote C-1 7
+cheapest 1
+cheapest 7
+rent C-2
+cheapest 7
+quote T-1 365
+quote M-1 1
+available

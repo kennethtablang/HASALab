@@ -1,0 +1,10 @@
+Vehicle is abstract: yes
+Car C-1: 6 day(s) = 6000
+Car C-1: 7 day(s) = 6300
+Cheapest: Car C-2: 1 day(s) = 999
+Cheapest: Truck T-1: 7 day(s) = 4500
+Rented C-2
+Cheapest: Truck T-1: 7 day(s) = 4500
+Truck T-1: 365 day(s) = 183500
+Motorcycle M-1: 1 day(s) = 1150
+Available: C-1, T-1, M-1

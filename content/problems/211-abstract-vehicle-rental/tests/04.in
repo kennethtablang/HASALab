@@ -1,0 +1,11 @@
+2
+truck|BIG|10000|20
+car|SMALL|10000|2
+7
+cheapest 365
+rent BIG
+rent SMALL
+available
+cheapest 1
+return BIG
+available

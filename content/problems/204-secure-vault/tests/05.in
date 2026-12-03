@@ -1,0 +1,9 @@
+1 10
+7
+deposit 0
+deposit 5
+withdraw 1 -3
+withdraw 1 15
+balance 1
+withdraw 1 1
+locked
