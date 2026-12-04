@@ -84,35 +84,88 @@ $exe = Join-Path $InstallDir 'HasaStudent.exe'
 $guardExe = Join-Path $InstallDir 'Guard\HasaGuard.exe'
 $guardData = Join-Path $InstallDir 'Guard\data'
 
+# An existing folder is only reused when it is the install Windows has on record (an admin-only registry key).
+# Anything else could have been created by a student (anyone can create folders on C:\), who would then keep rights
+# on it and on files the SYSTEM service runs or trusts.
+$uninstallKey = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\HASALab.Student'
+$previous = (Get-ItemProperty -Path $uninstallKey -ErrorAction SilentlyContinue).InstallLocation
+$isUpgrade = $previous -and ((Resolve-Path -LiteralPath $previous -ErrorAction SilentlyContinue).Path -eq (Resolve-Path -LiteralPath $InstallDir -ErrorAction SilentlyContinue).Path)
+if ((Test-Path -LiteralPath $InstallDir) -and -not $isUpgrade -and (Get-ChildItem -LiteralPath $InstallDir -Force | Select-Object -First 1)) {
+    throw "$InstallDir already exists and isn't a HASA Lab install on record. Delete it, or choose another folder (INSTALLDIR=…)."
+}
+
+$system = 'S-1-5-18'; $admins = 'S-1-5-32-544'; $users = 'S-1-5-32-545'; $appPackages = 'S-1-15-2-1'
+
+function Set-AdminOnlyAcl {
+    # Owner: Administrators, everywhere. A complete new list on the folder (SYSTEM and administrators full control,
+    # users read and run), every child back to inherited-only, then HASA Guard's data folder locked to SYSTEM and
+    # administrators (not even readable by users: it holds the lab secret).
+    icacls $InstallDir /setowner "*$admins" /T /C /Q | Out-Null
+    $acl = New-Object System.Security.AccessControl.DirectorySecurity
+    $acl.SetAccessRuleProtection($true, $false)
+    $inherit = [System.Security.AccessControl.InheritanceFlags]'ContainerInherit, ObjectInherit'
+    foreach ($rule in @(@($system, 'FullControl'), @($admins, 'FullControl'), @($users, 'ReadAndExecute'), @($appPackages, 'ReadAndExecute'))) {
+        $sid = New-Object System.Security.Principal.SecurityIdentifier($rule[0])
+        $acl.AddAccessRule((New-Object System.Security.AccessControl.FileSystemAccessRule($sid, $rule[1], $inherit, 'None', 'Allow')))
+    }
+    $acl.SetOwner((New-Object System.Security.Principal.SecurityIdentifier($admins)))
+    Set-Acl -LiteralPath $InstallDir -AclObject $acl
+    # Every child back to inherited-only, recursively, except Guard\data (never opened up, not even for a moment).
+    $guardFolder = Join-Path $InstallDir 'Guard'
+    $children = @(Get-ChildItem -LiteralPath $InstallDir -Force | Where-Object { $_.FullName -ne $guardFolder })
+    if (Test-Path -LiteralPath $guardFolder) {
+        icacls $guardFolder /reset /C /Q | Out-Null
+        if ($LASTEXITCODE -ne 0) { throw 'Resetting the permissions of the Guard folder failed.' }
+        $children += @(Get-ChildItem -LiteralPath $guardFolder -Force | Where-Object { $_.FullName -ne $guardData })
+    }
+    foreach ($child in $children) {
+        icacls $child.FullName /reset /T /C /Q | Out-Null
+        if ($LASTEXITCODE -ne 0) { throw "Resetting the permissions of $($child.FullName) failed." }
+    }
+    if (Test-Path -LiteralPath $guardData) {
+        icacls $guardData /inheritance:r /grant:r "*${system}:(OI)(CI)F" "*${admins}:(OI)(CI)F" /T /C /Q | Out-Null
+        if ($LASTEXITCODE -ne 0) { throw 'Locking HASA Guard''s data folder failed.' }
+    }
+}
+
+function Assert-AdminOnly([string]$folder) {
+    # Before a SYSTEM service is registered from this folder: trusted owner, no write rights for anyone else.
+    $trusted = $system, $admins, 'S-1-5-80-956008885-3418522649-1831038044-1853292631-2271478464', 'S-1-3-0'
+    $write = [System.Security.AccessControl.FileSystemRights]'WriteData, AppendData, WriteExtendedAttributes, WriteAttributes, DeleteSubdirectoriesAndFiles, Delete, ChangePermissions, TakeOwnership'
+    $acl = Get-Acl -LiteralPath $folder
+    $owner = (New-Object System.Security.Principal.NTAccount($acl.Owner)).Translate([System.Security.Principal.SecurityIdentifier]).Value
+    if ($trusted -notcontains $owner) { throw "$folder is owned by $($acl.Owner); refusing to install the service." }
+    foreach ($rule in $acl.Access) {
+        $sid = $rule.IdentityReference.Translate([System.Security.Principal.SecurityIdentifier]).Value
+        if ($rule.AccessControlType -eq 'Allow' -and ($rule.FileSystemRights -band $write) -and $trusted -notcontains $sid) {
+            throw "$($rule.IdentityReference) can change $folder; refusing to install the service."
+        }
+    }
+}
+
 Step 'Stop HASA Guard and HASA Student if they are running' {
     if (Get-Service HasaGuard -ErrorAction SilentlyContinue) { Stop-Service HasaGuard -Force -ErrorAction SilentlyContinue }
     Get-Process HasaStudent, HasaGuard -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
     Start-Sleep -Seconds 1
 }
 
-Step "Copy the files to $InstallDir (HASA Guard's data folder is kept)" {
+Step "Create $InstallDir and allow only administrators to change it (users can read and run it)" {
     New-Item -ItemType Directory -Force $InstallDir | Out-Null
+    Set-AdminOnlyAcl
+}
+
+Step "Copy the files (HASA Guard's data folder is kept on an upgrade)" {
     robocopy $source $InstallDir /MIR /XD $guardData /XF hasa-student.json /NFL /NDL /NJH /NJS /NP | Out-Null
     if ($LASTEXITCODE -ge 8) { throw "Copying the files failed (robocopy $LASTEXITCODE)." }
     Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'Uninstall-HasaStudent.ps1') -Destination $InstallDir -Force
-}
-
-Step 'Allow only administrators to change the install folder (users can read and run it); HASA Guard''s data stays administrators-only' {
-    # On the folder itself (no /T): the files inherit it, while Guard\data keeps its own protected list. A recursive
-    # reset would give users read access to the lab secret on every reinstall.
-    icacls $InstallDir /inheritance:r /grant:r '*S-1-5-18:(OI)(CI)F' '*S-1-5-32-544:(OI)(CI)F' '*S-1-5-32-545:(OI)(CI)RX' '*S-1-15-2-1:(OI)(CI)RX' /C /Q | Out-Null
-    if ($LASTEXITCODE -ne 0) { throw 'Setting the folder permissions failed.' }
-    if (Test-Path $guardData) {
-        icacls $guardData /inheritance:r /grant:r '*S-1-5-18:(OI)(CI)F' '*S-1-5-32-544:(OI)(CI)F' /T /C /Q | Out-Null
-        if ($LASTEXITCODE -ne 0) { throw 'Locking HASA Guard''s data folder failed.' }
-    }
+    Set-AdminOnlyAcl
 }
 
 Step "Write the lab-wide settings (hub: $HubAddress, lockdown: $Lockdown, USB blocked: $([bool]$BlockUsbStorage))" {
     $file = Join-Path $InstallDir 'hasa-student.json'
     $settings = [ordered]@{}
-    if (Test-Path $file) {
-        # Keep what a technician already set (update feed and keys, HASA Mentor).
+    if ($isUpgrade -and (Test-Path $file)) {
+        # Only from the previous install on record (an admin-only folder): a technician's update feed and keys, HASA Mentor.
         (Get-Content -LiteralPath $file -Raw | ConvertFrom-Json).PSObject.Properties | ForEach-Object { $settings[$_.Name] = $_.Value }
     }
     $settings['hubAddress'] = $HubAddress
@@ -124,6 +177,8 @@ Step "Write the lab-wide settings (hub: $HubAddress, lockdown: $Lockdown, USB bl
 
 if (-not $NoGuard) {
     Step 'Install the HASA Guard service (LocalSystem, starts automatically, restarts if it stops)' {
+        Assert-AdminOnly $InstallDir
+        Assert-AdminOnly (Split-Path -Parent $guardExe)
         $bin = "`"$guardExe`""
         if (Get-Service HasaGuard -ErrorAction SilentlyContinue) { sc.exe config HasaGuard binPath= $bin start= auto | Out-Null }
         else { sc.exe create HasaGuard binPath= $bin start= auto DisplayName= 'HASA Guard' | Out-Null }
