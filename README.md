@@ -27,6 +27,11 @@ Milestone 1 of the build order (§12.9): **the built-in compiler** and the first
 
 Next per the roadmap (§19): reports, analytics and code playback (Phase 9) → Mentor rubrics.
 
+## Releasing
+
+- `tools\Build-Release.ps1 -Version 0.9.0 [-CertificateThumbprint <thumbprint>]` builds the two self-contained packages in `publish\` (see spec §18.4): `HASA-Student-Setup` for lab PCs (`setup.cmd /quiet LABSECRET=… HUBIP=…`) and `HASA-Console-Setup` for the teacher PC. Every setup script has `-DryRun`.
+- Before a class uses it: run the lockdown trial on one spare lab PC (`docs/Lockdown-Trial.md`, with `tools\Test-HasaGuard.ps1`), then the pilot with one section (`docs/Pilot-Plan.md`).
+
 ## Developer setup
 
 Requires Windows 10/11 x64 and the .NET 10 SDK (or newer; projects target `net10.0`).

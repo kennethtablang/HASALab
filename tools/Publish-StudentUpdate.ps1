@@ -71,7 +71,7 @@ Write-Host "Publisher public key: $publicKey"
 if (Test-Path $work) { Remove-Item $work -Recurse -Force }
 Write-Host "Publishing HASA Student $Version..."
 dotnet publish (Join-Path $root 'src\HasaLab.Student\HasaLab.Student.csproj') -c Release -o $work `
-    -p:Version=$Version "-p:HasaUpdatePublicKey=$publicKey" --self-contained false | Out-Host
+    -p:Version=$Version "-p:HasaUpdatePublicKey=$publicKey" -r win-x64 --self-contained true | Out-Host   # same as the installer (tools\Build-Release.ps1)
 if ($LASTEXITCODE -ne 0) { throw "dotnet publish failed." }
 # Lab-wide settings stay on each PC; never ship them inside an update.
 Remove-Item (Join-Path $work 'hasa-student.json') -ErrorAction SilentlyContinue

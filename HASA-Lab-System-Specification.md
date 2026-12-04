@@ -2241,7 +2241,7 @@ Accounts and My Work use plain HTTP, because they're needed in **Home mode**, be
 ### 18.2 Student PCs
 1. Run the **HASA Student offline installer** (silent mode supported for mass deployment, e.g., via a USB drive or a shared folder):
    ```
-   HasaStudentSetup.exe /quiet LABSECRET=xxxxxx HUBIP=auto
+   setup.cmd /quiet LABSECRET=xxxxxx HUBIP=auto
    ```
 2. It installs HASA Student, HASA Guard (Windows Service, auto-start) and the **built-in compilers** for all 7 languages (§4.1).
 3. HASA Student auto-starts at user login and shows "Waiting for teacher…".
@@ -2278,6 +2278,18 @@ An **update feed** is a folder holding `manifest.json`, its publisher signature 
   - **No rollback:** only versions newer than the installed one are offered, so an old signed manifest can't downgrade a PC.
   - Authenticode code-signing of the installer is still planned for Phase 12.
 
+### 18.4 Release packages as built (v1.2)
+- **Building.** `tools\Build-Release.ps1 -Version x.y.z` publishes HASA Student, HASA Guard and HASA Console **self-contained** (win-x64: no .NET install and no internet needed on lab PCs) and writes `publish\HASA-Lab-<version>\` with two packages and their `.zip` files plus `SHA256SUMS.txt`:
+  - `HASA-Student-Setup\`: `setup.cmd`, `Install-HasaStudent.ps1`, `Uninstall-HasaStudent.ps1`, `files\` (HASA Student, `Guard\HasaGuard.exe`, `content\`, `toolchains\`).
+  - `HASA-Console-Setup\`: `setup.cmd`, `Install-HasaConsole.ps1`, `Uninstall-HasaConsole.ps1`, `files\` (HASA Console with HASA Hub, `content\`, `toolchains\`).
+  With the compilers each package is about 1.8 GB. `-CertificateThumbprint <thumbprint>` signs every HASA executable and assembly with `signtool` (Windows SDK) and a timestamp; without a certificate the build is unsigned and says so in `VERSION.txt`. `tools\Publish-StudentUpdate.ps1` now publishes self-contained updates too, so updates match installs.
+- **Student PCs.** `setup.cmd /quiet LABSECRET=… HUBIP=… [LOCKDOWN=auto|on|off] [BLOCKUSB=1] [UPDATEFEED=…]` (or the same as `-LabSecret`, `-HubAddress`… parameters) asks for administrator rights, stops HASA Guard and HASA Student, copies the files to `C:\Program Files\HASA Lab` (HASA Guard's `data` folder is kept), sets the folder to administrators-only (users read and run), writes `hasa-student.json` (keeping a technician's update feed, keys and HASA Mentor settings), installs the **HasaGuard** service (LocalSystem, automatic, restarts on failure), stores the lab secret, starts the service (which restores any leftover lockdown first), starts HASA Student at every sign-in, and adds Start-menu and Apps & features entries. Uninstalling stops everything, runs `HasaGuard restore`, removes the service, entries and folder, and keeps students' own saved work; it refuses to delete anything Windows doesn't list as the install.
+- **Teacher PC.** `setup.cmd` copies HASA Console to `C:\Program Files\HASA Lab Console`, opens the firewall for HASA Hub on private and domain networks only (TCP 5080, UDP 5081), adds Start-menu, desktop and Apps & features entries, and reports whether SQL Server Express or LocalDB is present (it never creates a database; HASA Console's first-run setup does, when the teacher agrees). Uninstalling keeps the database.
+- **Every script has `-DryRun`**, which lists the steps and changes nothing.
+- **Updates on lab PCs** need an administrator: HASA Student asks for elevation (UAC) to update `Program Files`; in a lab, a technician approves it or re-runs `setup.cmd`.
+- **Readiness checks:** `tools\Test-HasaGuard.ps1` (read-only state of HASA Guard on a PC) with `docs/Lockdown-Trial.md`; `docs/Pilot-Plan.md` for the first class; a 40-student test (`ClassLoadTests`) joins, streams code, runs and submits a whole class at once against the Hub.
+- **Not yet:** a single-file `.exe`/`.msi` installer (needs WiX or Inno Setup), a code-signing certificate, and pushing updates to the whole lab from HASA Console.
+
 ---
 
 ## 19. Development Roadmap
@@ -2296,7 +2308,7 @@ An **update feed** is a folder holding `manifest.json`, its publisher signature 
 | **9. Analytics** | Gradebook, problem stats, similarity check, Excel export. *Done early:* per-session gradebook and CSV export | SQL views, aggregation, LiveCharts |
 | **10. HASA Mentor (AI)** | Rubric builder, `ICodeMentor` providers (free local Ollama first, optional Claude), router, persistent queue, structured output + validation. *Done early:* practice hints (Find my mistakes) with the free AI | REST/JSON APIs, prompt engineering, resilient background processing |
 | **11. Review and Return Work** | Review queue, score overrides and audit, Return Work, My Work + annotated code view, clarification inbox | Workflow/state machines, editor adornments, UX for feedback |
-| **12. Packaging** | Offline installers, silent deploy, code signing, lab-wide update push. *Done early:* update feed, checker and self-updater (§18.3) | WiX/Inno Setup, deployment |
+| **12. Packaging** *(in progress)* | Offline installers, silent deploy, code signing, lab-wide update push. *Done (§18.4):* self-contained release build, setup scripts for student and teacher PCs (silent, `LABSECRET=`/`HUBIP=`), HASA Guard service install, firewall rules, uninstall, signing when a certificate is given, Guard check script, lockdown trial and pilot checklists, 40-student test. *Left:* .exe/.msi installer, the certificate, lab-wide update push | WiX/Inno Setup, deployment |
 | **13. Pilot** | One-section pilot in the comlab; collect feedback, including on AI feedback quality | User acceptance testing |
 
 ---
@@ -2324,4 +2336,4 @@ Decisions to settle before or during development:
 
 ---
 
-*Document version 1.1 (draft): the Privacy Shield as built (§10.4), and HASA Guard keeping its data in its admin-only install folder (§9.5). v1.0 added HASA Guard lockdown as built (§9.5): the service and pipe, journaled policies, the process watchdog, kiosk window and keyboard hook, offline unlock codes and Emergency Release All. v0.9 added live monitoring (§15.8): seat map, live code view, Focus Wall, per-student controls, session timer with pause and extend, collecting code at time-up and on ending, external-paste violations. v0.8 added fill-in-the-blank problems end to end (§6.2). v0.7 added problem and test-case editing, draft → publish validation and `.hasa` packages in HASA Console (§15.7). v0.6 added HASA Console, the teacher app, with setup, sections, activities, the problem bank, live sessions and results. v0.5 added official judging and Submit (§15.5, §15.6). v0.4 added free-forever AI as the default (§13.7.3, AI-FREE, NFR-16), practice hints "Find my mistakes" (FR-S-22/23, §13.7.6), the ⓘ Info panel and self-updater (FR-S-24, §18.3), the practice problem bank in HASA Student (FR-S-25). v0.3 added the built-in compiler system (§4.1) and the start-coding guide (§12.9). v0.2 added accounts, hybrid connectivity, HASA Mentor AI evaluation, the Return Work workflow and the .NET 10 project setup · HASA Lab System Specification*
+*Document version 1.2 (draft): release packages and installers (§18.4). v1.1 added the Privacy Shield as built (§10.4), and HASA Guard keeping its data in its admin-only install folder (§9.5). v1.0 added HASA Guard lockdown as built (§9.5): the service and pipe, journaled policies, the process watchdog, kiosk window and keyboard hook, offline unlock codes and Emergency Release All. v0.9 added live monitoring (§15.8): seat map, live code view, Focus Wall, per-student controls, session timer with pause and extend, collecting code at time-up and on ending, external-paste violations. v0.8 added fill-in-the-blank problems end to end (§6.2). v0.7 added problem and test-case editing, draft → publish validation and `.hasa` packages in HASA Console (§15.7). v0.6 added HASA Console, the teacher app, with setup, sections, activities, the problem bank, live sessions and results. v0.5 added official judging and Submit (§15.5, §15.6). v0.4 added free-forever AI as the default (§13.7.3, AI-FREE, NFR-16), practice hints "Find my mistakes" (FR-S-22/23, §13.7.6), the ⓘ Info panel and self-updater (FR-S-24, §18.3), the practice problem bank in HASA Student (FR-S-25). v0.3 added the built-in compiler system (§4.1) and the start-coding guide (§12.9). v0.2 added accounts, hybrid connectivity, HASA Mentor AI evaluation, the Return Work workflow and the .NET 10 project setup · HASA Lab System Specification*

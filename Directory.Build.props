@@ -6,6 +6,6 @@
     <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
     <Company>Elevare Foundry</Company>
     <Product>HASA Lab</Product>
-    <Version>0.4.0</Version>
+    <Version>0.9.0</Version>
   </PropertyGroup>
 </Project>
