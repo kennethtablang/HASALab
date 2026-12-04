@@ -97,9 +97,15 @@ Step "Copy the files to $InstallDir (HASA Guard's data folder is kept)" {
     Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'Uninstall-HasaStudent.ps1') -Destination $InstallDir -Force
 }
 
-Step 'Allow only administrators to change the install folder (users can read and run it)' {
-    icacls $InstallDir /inheritance:r /grant:r '*S-1-5-18:(OI)(CI)F' '*S-1-5-32-544:(OI)(CI)F' '*S-1-5-32-545:(OI)(CI)RX' '*S-1-15-2-1:(OI)(CI)RX' /T /C /Q | Out-Null
+Step 'Allow only administrators to change the install folder (users can read and run it); HASA Guard''s data stays administrators-only' {
+    # On the folder itself (no /T): the files inherit it, while Guard\data keeps its own protected list. A recursive
+    # reset would give users read access to the lab secret on every reinstall.
+    icacls $InstallDir /inheritance:r /grant:r '*S-1-5-18:(OI)(CI)F' '*S-1-5-32-544:(OI)(CI)F' '*S-1-5-32-545:(OI)(CI)RX' '*S-1-15-2-1:(OI)(CI)RX' /C /Q | Out-Null
     if ($LASTEXITCODE -ne 0) { throw 'Setting the folder permissions failed.' }
+    if (Test-Path $guardData) {
+        icacls $guardData /inheritance:r /grant:r '*S-1-5-18:(OI)(CI)F' '*S-1-5-32-544:(OI)(CI)F' /T /C /Q | Out-Null
+        if ($LASTEXITCODE -ne 0) { throw 'Locking HASA Guard''s data folder failed.' }
+    }
 }
 
 Step "Write the lab-wide settings (hub: $HubAddress, lockdown: $Lockdown, USB blocked: $([bool]$BlockUsbStorage))" {

@@ -59,6 +59,19 @@ foreach ($folder in $InstallDir, (Join-Path $InstallDir 'Guard'), (Join-Path $In
         if ($loose) { Bad "$folder can be changed by: $(($loose.IdentityReference | Select-Object -Unique) -join ', ')" } else { Ok "$folder is administrators-only" }
     } catch { Info "Can't read the permissions of $folder ($($_.Exception.Message))" }
 }
+# Guard\data holds the lab secret: nobody but SYSTEM and administrators may even read it.
+$dataFolder = Join-Path $InstallDir 'Guard\data'
+if (Test-Path $dataFolder) {
+    try {
+        $readers = foreach ($item in @(Get-Item -LiteralPath $dataFolder) + @(Get-ChildItem -LiteralPath $dataFolder -Recurse -Force)) {
+            (Get-Acl -LiteralPath $item.FullName).Access | Where-Object {
+                $_.AccessControlType -eq 'Allow' -and
+                ('S-1-5-18', 'S-1-5-32-544' -notcontains $_.IdentityReference.Translate([Security.Principal.SecurityIdentifier]).Value)
+            } | ForEach-Object { "$($_.IdentityReference) on $($item.Name)" }
+        }
+        if ($readers) { Bad "Guard\data can be read by others: $(($readers | Select-Object -Unique) -join '; ')" } else { Ok 'Guard\data is readable by SYSTEM and administrators only' }
+    } catch { Info "Can't read the permissions of $dataFolder ($($_.Exception.Message))" }
+}
 $secret = Join-Path $InstallDir 'Guard\data\lab-secret.bin'
 if ($isAdmin) { if (Test-Path $secret) { Ok 'Lab secret stored (unlock codes work)' } else { Bad 'No lab secret: the teacher''s unlock codes won''t work (reinstall with LABSECRET=…)' } }
 
