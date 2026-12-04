@@ -1,0 +1,7 @@
+6
+let a 1 2 3
+let b 4 5 6
+add a b
+dot a b
+rscale 2 a
+repr a

@@ -37,6 +37,84 @@ public static partial class SourceAssembler
         BlankMarker().Replace(template, m =>
             answers.TryGetValue(int.Parse(m.Groups[1].Value), out var a) ? a : "");
 
+    /// <summary>Every <c>{{blank:n}}</c> marker in a template, in order (repeats included): number, position and length.</summary>
+    public static IReadOnlyList<(int No, int Index, int Length)> BlankMarkers(string template) =>
+        BlankMarker().Matches(template).Select(m => (int.Parse(m.Groups[1].Value), m.Index, m.Length)).ToList();
+
+    /// <summary>
+    /// What's wrong with a fill-in template's blanks, for the teacher, or null when they're fine: at least one blank,
+    /// each number once, and some code between two blanks (otherwise answers can't be told apart).
+    /// </summary>
+    public static string? CheckTemplate(string template)
+    {
+        var markers = BlankMarkers(template);
+        if (markers.Count == 0) return "has no blanks: mark each one with {{blank:1}}, {{blank:2}}, …";
+        if (markers.GroupBy(m => m.No).FirstOrDefault(g => g.Count() > 1) is { } twice) return $"uses {{{{blank:{twice.Key}}}}} twice: number each blank once";
+        for (var i = 1; i < markers.Count; i++)
+            if (markers[i].Index == markers[i - 1].Index + markers[i - 1].Length)
+                return $"has blanks {markers[i - 1].No} and {markers[i].No} touching: put some code between them";
+        return null;
+    }
+
+    /// <summary>
+    /// Reads the answers back from a filled-in program (the reference solution, §6.2): the template's code outside the
+    /// blanks must match exactly (line endings aside). Null when it doesn't fit the template.
+    /// </summary>
+    public static IReadOnlyDictionary<int, string>? TryExtractAnswers(string template, string filled)
+    {
+        template = template.Replace("\r\n", "\n");
+        filled = filled.Replace("\r\n", "\n");
+        var markers = BlankMarkers(template);
+        var pattern = new StringBuilder("^");
+        var at = 0;
+        foreach (var (no, index, length) in markers)
+        {
+            pattern.Append(Regex.Escape(template[at..index])).Append($@"(?<b{no}>[\s\S]*?)");
+            at = index + length;
+        }
+        pattern.Append(Regex.Escape(template[at..])).Append("$");
+        try
+        {
+            var match = Regex.Match(filled, pattern.ToString(), RegexOptions.None, TimeSpan.FromSeconds(1));
+            if (!match.Success) return null;
+            return markers.DistinctBy(m => m.No).ToDictionary(m => m.No, m => match.Groups[$"b{m.No}"].Value);
+        }
+        catch (RegexMatchTimeoutException)
+        {
+            return null;
+        }
+        catch (ArgumentException)
+        {
+            return null;   // a repeated blank number (two groups with one name is allowed, but be safe)
+        }
+    }
+
+    /// <summary>A student's blank answers as stored in Submission.SourceCode (§14.2: "serialized blanks (JSON)").</summary>
+    public static string SerializeAnswers(IReadOnlyDictionary<int, string> answers) =>
+        System.Text.Json.JsonSerializer.Serialize(answers.OrderBy(a => a.Key).ToDictionary(a => a.Key.ToString(), a => a.Value));
+
+    /// <summary>The inverse of <see cref="SerializeAnswers"/>; null when the text isn't a blank-answers object.</summary>
+    public static Dictionary<int, string>? ParseAnswers(string? json)
+    {
+        if (string.IsNullOrWhiteSpace(json) || !json.TrimStart().StartsWith('{')) return null;
+        try
+        {
+            var raw = System.Text.Json.JsonSerializer.Deserialize<Dictionary<string, string>>(json);
+            if (raw is null) return null;
+            var answers = new Dictionary<int, string>();
+            foreach (var (key, value) in raw)
+            {
+                if (!int.TryParse(key, out var no)) return null;
+                answers[no] = value ?? "";
+            }
+            return answers;
+        }
+        catch (System.Text.Json.JsonException)
+        {
+            return null;
+        }
+    }
+
     /// <summary>Appends the hidden harness after the student's code (language-agnostic).</summary>
     public static AssembledSource Assemble(string studentCode, string? harness)
     {

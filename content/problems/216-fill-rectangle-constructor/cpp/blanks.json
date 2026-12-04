@@ -1,0 +1,14 @@
+[
+  {
+    "no": 1,
+    "match": "Regex",
+    "pattern": "this->width\\s*=\\s*width\\s*;",
+    "hint": "The parameter has the same name as the field: say which one is the object's own field."
+  },
+  {
+    "no": 2,
+    "match": "Regex",
+    "pattern": "this->height\\s*=\\s*height\\s*;",
+    "hint": "The parameter has the same name as the field: say which one is the object's own field."
+  }
+]

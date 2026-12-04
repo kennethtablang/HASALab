@@ -1,0 +1,8 @@
+5
+4 9 -1 7 9
+5
+minmax
+find 9
+swap 0 4
+reverse
+print

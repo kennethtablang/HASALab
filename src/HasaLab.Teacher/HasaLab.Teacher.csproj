@@ -1,0 +1,32 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <AssemblyName>HasaConsole</AssemblyName>
+    <RootNamespace>HasaLab.Teacher</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
+    <!-- The problem editor's code boxes: same editor and highlighting as HASA Student. -->
+    <PackageReference Include="AvalonEdit" Version="6.3.1.120" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- HASA Console hosts HASA Hub in-process (spec 11, 12.4): Hub brings Data, Judge and ASP.NET Core with it. -->
+    <ProjectReference Include="..\HasaLab.Core\HasaLab.Core.csproj" />
+    <ProjectReference Include="..\HasaLab.Protocol\HasaLab.Protocol.csproj" />
+    <ProjectReference Include="..\HasaLab.Data\HasaLab.Data.csproj" />
+    <ProjectReference Include="..\HasaLab.Judge\HasaLab.Judge.csproj" />
+    <ProjectReference Include="..\HasaLab.Hub\HasaLab.Hub.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- One look for both apps: the palettes, control styles and small view helpers live in HASA Student and are linked here. -->
+    <Page Include="..\HasaLab.Student\Themes\Light.xaml" Link="Themes\Light.xaml" />
+    <Page Include="..\HasaLab.Student\Themes\Dark.xaml" Link="Themes\Dark.xaml" />
+    <Page Include="..\HasaLab.Student\Themes\Controls.xaml" Link="Themes\Controls.xaml" />
+    <Compile Include="..\HasaLab.Student\Views\Converters.cs" Link="Shared\Converters.cs" />
+    <Compile Include="..\HasaLab.Student\Views\MarkdownView.cs" Link="Shared\MarkdownView.cs" />
+    <Compile Include="..\HasaLab.Student\Views\PasswordBoxBinding.cs" Link="Shared\PasswordBoxBinding.cs" />
+    <Compile Include="..\HasaLab.Student\Editor\EditorHighlighting.cs" Link="Shared\EditorHighlighting.cs" />
+  </ItemGroup>
+</Project>

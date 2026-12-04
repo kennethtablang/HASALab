@@ -1,0 +1,9 @@
+8
+open P 0
+withdraw P 1
+deposit P 1000000
+withdraw P 999999
+transfer Q P 5
+transfer P Q 0
+transfer P Q 5
+balance P

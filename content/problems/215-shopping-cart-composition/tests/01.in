@@ -1,0 +1,11 @@
+2
+PEN|Ballpen|15
+NB|Notebook|45
+1
+SAVE10|10|50
+5
+add PEN 2
+add NB 1
+coupon SAVE10
+add PEN 1
+receipt

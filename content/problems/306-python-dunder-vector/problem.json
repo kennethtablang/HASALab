@@ -1,0 +1,14 @@
+{
+  "id": 306,
+  "title": "Vector with Dunder Methods",
+  "topic": "PY9",
+  "difficulty": "MidAverage",
+  "bloom": 3,
+  "languages": [
+    "python"
+  ],
+  "samples": [
+    "01",
+    "02"
+  ]
+}

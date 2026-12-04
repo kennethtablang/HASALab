@@ -1,0 +1,9 @@
+Opened P with 0
+Error: insufficient funds in P (short by 1)
+P: 1000000
+P: 1
+Error: no account Q
+Error: invalid amount 0
+Error: no account Q
+P: 1
+Total in bank: 1

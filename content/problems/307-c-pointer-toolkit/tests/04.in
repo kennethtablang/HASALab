@@ -1,0 +1,7 @@
+4
+-1000000000 1000000000 0 -5
+4
+minmax
+greater -1000000000
+reverse
+print

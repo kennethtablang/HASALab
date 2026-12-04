@@ -50,27 +50,39 @@ public sealed class JudgeService(JudgeEngine engine, JudgeOptions options, ILogg
 
     private async Task WorkerAsync(CancellationToken stoppingToken)
     {
-        await foreach (var (job, done) in _queue.Reader.ReadAllAsync(stoppingToken).ConfigureAwait(false))
+        try
         {
-            try
+            await foreach (var (job, done) in _queue.Reader.ReadAllAsync(stoppingToken).ConfigureAwait(false))
             {
-                var result = await engine.JudgeAsync(job.Request, stoppingToken).ConfigureAwait(false);
-                done.TrySetResult(result);
-                Judged?.Invoke(this, new JudgedSubmission(job, result));
+                try
+                {
+                    var result = await engine.JudgeAsync(job.Request, stoppingToken).ConfigureAwait(false);
+                    done.TrySetResult(result);
+                    Judged?.Invoke(this, new JudgedSubmission(job, result));
+                }
+                catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
+                {
+                    done.TrySetCanceled(stoppingToken);
+                }
+                catch (Exception e)
+                {
+                    _log.LogError(e, "Judging job {JobId} failed", job.JobId);
+                    var result = JudgeResult.SystemError("The judge failed unexpectedly: " + e.Message, job.Request.TestCases.Count);
+                    done.TrySetResult(result);
+                    Judged?.Invoke(this, new JudgedSubmission(job, result));
+                }
+                finally
+                {
+                    Interlocked.Decrement(ref _pending);
+                }
             }
-            catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
+        }
+        catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
+        {
+            // Stopping: jobs still queued are cancelled so nobody waits on them forever.
+            while (_queue.Reader.TryRead(out var left))
             {
-                done.TrySetCanceled(stoppingToken);
-            }
-            catch (Exception e)
-            {
-                _log.LogError(e, "Judging job {JobId} failed", job.JobId);
-                var result = JudgeResult.SystemError("The judge failed unexpectedly: " + e.Message, job.Request.TestCases.Count);
-                done.TrySetResult(result);
-                Judged?.Invoke(this, new JudgedSubmission(job, result));
-            }
-            finally
-            {
+                left.Done.TrySetCanceled(stoppingToken);
                 Interlocked.Decrement(ref _pending);
             }
         }

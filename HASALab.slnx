@@ -1,11 +1,21 @@
 <Solution>
   <Folder Name="/src/">
     <Project Path="src/HasaLab.Core/HasaLab.Core.csproj" />
+    <Project Path="src/HasaLab.Data/HasaLab.Data.csproj" />
+    <Project Path="src/HasaLab.Guard/HasaLab.Guard.csproj" />
+    <Project Path="src/HasaLab.Guard.Service/HasaLab.Guard.Service.csproj" />
+    <Project Path="src/HasaLab.Hub/HasaLab.Hub.csproj" />
     <Project Path="src/HasaLab.Judge/HasaLab.Judge.csproj" />
     <Project Path="src/HasaLab.Judge.Playground/HasaLab.Judge.Playground.csproj" />
+    <Project Path="src/HasaLab.Mentor/HasaLab.Mentor.csproj" />
+    <Project Path="src/HasaLab.Protocol/HasaLab.Protocol.csproj" />
     <Project Path="src/HasaLab.Student/HasaLab.Student.csproj" />
+    <Project Path="src/HasaLab.Teacher/HasaLab.Teacher.csproj" />
   </Folder>
   <Folder Name="/tests/">
+    <Project Path="tests/HasaLab.Data.Tests/HasaLab.Data.Tests.csproj" />
+    <Project Path="tests/HasaLab.Guard.Tests/HasaLab.Guard.Tests.csproj" />
+    <Project Path="tests/HasaLab.Hub.Tests/HasaLab.Hub.Tests.csproj" />
     <Project Path="tests/HasaLab.Judge.Tests/HasaLab.Judge.Tests.csproj" />
   </Folder>
   <Folder Name="/Solution Items/">

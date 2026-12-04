@@ -47,6 +47,10 @@ public sealed record JudgeResult(
     public static JudgeResult CompileError(string output, int totalCount) =>
         new(Verdict.CompileError, 0m, 0, totalCount, output, [], 0);
 
+    /// <summary>A fill-in answer broke its blank's rule (§6.2): no test is run and the score is 0.</summary>
+    public static JudgeResult BlankRuleFailed(string message, int totalCount) =>
+        new(Verdict.BlankRuleFailed, 0m, 0, totalCount, message, [], 0);
+
     public static JudgeResult SystemError(string message, int totalCount) =>
         new(Verdict.SystemError, 0m, 0, totalCount, message, [], 0);
 }

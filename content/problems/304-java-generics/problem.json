@@ -1,0 +1,14 @@
+{
+  "id": 304,
+  "title": "Generic Pair and Utilities",
+  "topic": "JV7",
+  "difficulty": "Hard",
+  "bloom": 3,
+  "languages": [
+    "java"
+  ],
+  "samples": [
+    "01",
+    "02"
+  ]
+}

@@ -1,0 +1,10 @@
+9
+counter x -3 -2
+counter y 100 0
+next x
+next y
+next x
+value x
+reset x
+value x
+next y

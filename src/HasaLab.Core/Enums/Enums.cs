@@ -25,6 +25,8 @@ public enum Verdict : byte
     BlankRuleFailed = 7,
     /// <summary>The judge itself failed (e.g., toolchain missing). Not the student's fault; never scored.</summary>
     SystemError = 8,
+    /// <summary>Submitted and waiting in the official judge's queue (§13.6). Re-queued if the Hub restarts.</summary>
+    Pending = 9,
 }
 
 /// <summary>Output comparison modes per test case (§13.3).</summary>

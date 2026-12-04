@@ -1,0 +1,21 @@
+{
+  "id": 121,
+  "title": "Fill In: Recursive Factorial",
+  "topic": "P10",
+  "difficulty": "Mild",
+  "bloom": 3,
+  "type": "FillBlanks",
+  "languages": [
+    "c",
+    "cpp",
+    "csharp",
+    "java",
+    "python",
+    "php",
+    "javascript"
+  ],
+  "samples": [
+    "01",
+    "02"
+  ]
+}

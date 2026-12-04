@@ -1,0 +1,13 @@
+12
+let u 1 -2
+let v 3 4 5
+add u v
+sub v u
+dot u v
+scale u -3
+neg u
+eq u u
+item v -1
+item v 0
+let w 1 -2
+eq u w

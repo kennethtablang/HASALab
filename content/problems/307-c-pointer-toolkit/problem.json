@@ -1,0 +1,14 @@
+{
+  "id": 307,
+  "title": "Pointer Toolkit",
+  "topic": "C6",
+  "difficulty": "Average",
+  "bloom": 3,
+  "languages": [
+    "c"
+  ],
+  "samples": [
+    "01",
+    "02"
+  ]
+}

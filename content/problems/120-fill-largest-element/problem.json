@@ -1,0 +1,21 @@
+{
+  "id": 120,
+  "title": "Fill In: Largest Element",
+  "topic": "P7",
+  "difficulty": "Easy",
+  "bloom": 3,
+  "type": "FillBlanks",
+  "languages": [
+    "c",
+    "cpp",
+    "csharp",
+    "java",
+    "python",
+    "php",
+    "javascript"
+  ],
+  "samples": [
+    "01",
+    "02"
+  ]
+}

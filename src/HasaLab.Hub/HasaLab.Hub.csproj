@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- Kestrel, SignalR and PasswordHasher<T> (Microsoft.Extensions.Identity.Core) come with the shared framework. -->
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="10.0.15" />
+    <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="10.0.15" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\HasaLab.Core\HasaLab.Core.csproj" />
+    <ProjectReference Include="..\HasaLab.Protocol\HasaLab.Protocol.csproj" />
+    <ProjectReference Include="..\HasaLab.Data\HasaLab.Data.csproj" />
+    <!-- Official judging on the teacher PC (spec 12.4: the Hub references Judge) -->
+    <ProjectReference Include="..\HasaLab.Judge\HasaLab.Judge.csproj" />
+  </ItemGroup>
+</Project>

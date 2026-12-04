@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- "HASA Mentor" (§13.7): AI review of student code, cloud (Claude) or local (Ollama). Depends on nothing else in HASA Lab. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Anthropic" Version="13.16.0" />
+  </ItemGroup>
+</Project>

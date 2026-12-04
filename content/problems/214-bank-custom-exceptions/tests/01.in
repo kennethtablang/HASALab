@@ -1,0 +1,6 @@
+5
+open ANA 500
+open BEN 0
+transfer ANA BEN 700
+transfer ANA CARL 100
+withdraw BEN -5

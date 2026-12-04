@@ -1,0 +1,8 @@
+7
+open M1 300
+open M2 300
+open M3 300
+transfer M1 M2 300
+transfer M2 M3 600
+transfer M3 M1 1000
+balance M2

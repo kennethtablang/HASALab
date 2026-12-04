@@ -5,6 +5,14 @@
 //   hasa-judge gen [filter] [--force] [--content <dir>]   write missing tests/*.out from the reference solution
 //   hasa-judge validate [filter] [--content <dir>]        run every reference solution in every language (FR-T-06)
 //   hasa-judge docs [--content <dir>] [--out <file>]      write docs/Curriculum.md
+//   hasa-judge db init|import|status [--db <connection string>] [--content <dir>]
+//                                                      create/upgrade HasaLabDb (§14) and load the problem bank
+//   hasa-judge hub [--db <cs>] [--lab <name>] [--port 5080] [--local] [--teacher <username>]
+//                                                      run HASA Hub alone (until HASA Console embeds it); type 'help'
+//                                                      in its console for teacher commands (start, lock, say, end, approve)
+//   hasa-judge hub teacher <username> <password> [--name <full name>]   create the first teacher account
+//   hasa-judge hub section <teacher username> <code> <course> <school year> <term>   create a section, print its enrollment code
+//   hasa-judge hub classlist <teacher username> <section code> <file.csv>               import the registrar's class list
 //
 // The language is inferred from the file extension unless --lang is given.
 
@@ -35,12 +43,31 @@ switch (args.FirstOrDefault()?.ToLowerInvariant())
         var root = ContentRoot();
         return ProblemBankCommands.WriteDocs(root, Option("--out") ?? Path.Combine(root, "..", "docs", "Curriculum.md"));
     }
+    case "db":
+        return await DatabaseCommands.RunAsync(args.ElementAtOrDefault(1), Option("--db"), Option("--content"));
+    case "hub":
+        return await HubCommands.RunAsync(Positional(), Option("--db"), Option("--lab"), Option("--port"), Option("--name"), Option("--teacher"), args.Contains("--local"));
     default:
         Console.WriteLine("usage: hasa-judge check");
         Console.WriteLine("       hasa-judge run <file> [--lang <name>] [--stdin <file>] [--time <ms>]");
         Console.WriteLine("       hasa-judge gen|validate [filter] [--content <dir>]");
         Console.WriteLine("       hasa-judge docs [--content <dir>] [--out <file>]");
+        Console.WriteLine("       hasa-judge db init|import|status [--db <connection string>] [--content <dir>]");
+        Console.WriteLine(HubCommands.Usage.Replace("usage: ", "       "));
         return 2;
+}
+
+// Arguments after the command, without --options and their values.
+string[] Positional()
+{
+    var list = new List<string>();
+    for (var i = 1; i < args.Length; i++)
+    {
+        if (args[i] == "--local") continue;
+        if (args[i].StartsWith("--")) i++;
+        else list.Add(args[i]);
+    }
+    return [.. list];
 }
 
 string? Option(string name)

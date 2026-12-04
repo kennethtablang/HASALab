@@ -69,6 +69,52 @@ public class SourceAssemblerTests
     }
 
     [Fact]
+    public void Answers_are_read_back_from_a_filled_in_program()
+    {
+        var answers = new Dictionary<int, string> { [1] = "nums[0]", [2] = "int i = 1; i < n; i++", [3] = "max = nums[i];\n            count++;" };
+        var filled = SourceAssembler.FillBlanks(Template, answers).Replace("\n", "\r\n");   // line endings don't matter
+
+        var read = SourceAssembler.TryExtractAnswers(Template, filled);
+
+        Assert.NotNull(read);
+        Assert.Equal("nums[0]", read[1]);
+        Assert.Equal("int i = 1; i < n; i++", read[2]);
+        Assert.Equal("max = nums[i];\n            count++;", read[3]);
+        Assert.Equal("", SourceAssembler.TryExtractAnswers(Template, SourceAssembler.FillBlanks(Template, new Dictionary<int, string>()))![1]);
+    }
+
+    [Fact]
+    public void A_program_that_changes_the_locked_code_does_not_fit_the_template()
+    {
+        var changed = SourceAssembler.FillBlanks(Template, new Dictionary<int, string> { [1] = "0", [2] = ";;", [3] = "x" })
+            .Replace("if (nums[i] > max)", "if (true)");
+        Assert.Null(SourceAssembler.TryExtractAnswers(Template, changed));
+    }
+
+    [Theory]
+    [InlineData("int x = 1;", "has no blanks")]
+    [InlineData("a {{blank:1}} b {{blank:1}}", "uses {{blank:1}} twice")]
+    [InlineData("a {{blank:1}}{{blank:2}} b", "touching")]
+    [InlineData("a {{blank:2}} b {{blank:1}} c", null)]
+    public void Templates_are_checked(string template, string? problem)
+    {
+        var result = SourceAssembler.CheckTemplate(template);
+        if (problem is null) Assert.Null(result);
+        else Assert.Contains(problem, result);
+    }
+
+    [Fact]
+    public void Answers_round_trip_as_json()
+    {
+        var answers = new Dictionary<int, string> { [2] = "b \"quoted\"\nline", [1] = "a" };
+        var json = SourceAssembler.SerializeAnswers(answers);
+        Assert.Equal(answers, SourceAssembler.ParseAnswers(json));
+        Assert.Null(SourceAssembler.ParseAnswers("print('hello')"));
+        Assert.Null(SourceAssembler.ParseAnswers("{ \"x\": \"1\" }"));
+        Assert.Null(SourceAssembler.ParseAnswers(null));
+    }
+
+    [Fact]
     public void Harness_follows_student_code_so_line_numbers_are_unchanged()
     {
         var assembled = SourceAssembler.Assemble("class Thermostat { }\n", "public static class Program { }");

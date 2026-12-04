@@ -29,5 +29,15 @@
     <SolidColorBrush x:Key="EditorLineNumbers" Color="#4B5563" />
     <SolidColorBrush x:Key="EditorCurrentLine" Color="#1A2130" />
     <SolidColorBrush x:Key="EditorSelection" Color="#264F78" />
+    <!-- Fill-in-the-blank boxes (§6.2) -->
+    <SolidColorBrush x:Key="EditorBlank" Color="#3314B8A6" />
+    <SolidColorBrush x:Key="EditorBlankBorder" Color="#2DD4BF" />
+    <SolidColorBrush x:Key="Mentor" Color="#A78BFA" />
+    <SolidColorBrush x:Key="MentorStrong" Color="#6D28D9" />
+    <SolidColorBrush x:Key="MentorPanel" Color="#1C1930" />
+    <SolidColorBrush x:Key="InfoPanel" Color="#0F1B2E" />
+    <SolidColorBrush x:Key="InfoBorder" Color="#1E3A5F" />
+    <SolidColorBrush x:Key="InfoText" Color="#93C5FD" />
+    <SolidColorBrush x:Key="RowHover" Color="#1A2130" />
     <SolidColorBrush x:Key="ScrollThumb" Color="#3B4658" />
 </ResourceDictionary>

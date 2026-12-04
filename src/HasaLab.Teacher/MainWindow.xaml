@@ -1,0 +1,98 @@
+<Window x:Class="HasaLab.Teacher.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        xmlns:vm="clr-namespace:HasaLab.Teacher.ViewModels"
+        xmlns:v="clr-namespace:HasaLab.Teacher.Views"
+        mc:Ignorable="d"
+        d:DataContext="{d:DesignInstance Type=vm:ShellViewModel}"
+        Title="HASA Console" Width="1400" Height="880" MinWidth="1080" MinHeight="640"
+        WindowStartupLocation="CenterScreen" Background="{DynamicResource Canvas}" Foreground="{DynamicResource Ink}"
+        FontFamily="Segoe UI" FontSize="13">
+    <WindowChrome.WindowChrome>
+        <!-- No Windows title bar: the dark app bar (48 px) is the caption; resize borders and snap still work -->
+        <WindowChrome CaptionHeight="48" ResizeBorderThickness="6" GlassFrameThickness="0"
+                      CornerRadius="0" UseAeroCaptionButtons="False" />
+    </WindowChrome.WindowChrome>
+    <Window.Resources>
+        <DataTemplate DataType="{x:Type vm:SessionPageViewModel}"><v:SessionView /></DataTemplate>
+        <DataTemplate DataType="{x:Type vm:SectionsPageViewModel}"><v:SectionsView /></DataTemplate>
+        <DataTemplate DataType="{x:Type vm:ActivitiesPageViewModel}"><v:ActivitiesView /></DataTemplate>
+        <DataTemplate DataType="{x:Type vm:ProblemsPageViewModel}"><v:ProblemsView /></DataTemplate>
+        <DataTemplate DataType="{x:Type vm:ResultsPageViewModel}"><v:ResultsView /></DataTemplate>
+    </Window.Resources>
+
+    <Grid x:Name="RootGrid">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <!-- ── Top bar ─────────────────────────────────────────────────────── -->
+        <Border Background="{DynamicResource TopBar}" Padding="16,0,0,0" Height="48">
+            <DockPanel LastChildFill="False">
+                <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" VerticalAlignment="Center">
+                    <TextBlock Text="HASA" Foreground="#5EEAD4" FontWeight="Bold" FontSize="15" VerticalAlignment="Center" />
+                    <TextBlock Text=" Console" Foreground="White" FontSize="15" VerticalAlignment="Center" />
+                    <Rectangle Width="1" Height="20" Fill="{DynamicResource TopBarDivider}" Margin="16,0,8,0" />
+                    <StackPanel Orientation="Horizontal" Visibility="{Binding Screen, Converter={StaticResource Is}, ConverterParameter=Main}">
+                        <Button Style="{StaticResource NavButton}" Content="Session" AutomationProperties.AutomationId="NavSession"
+                                Tag="{Binding Page, Converter={StaticResource Equals}, ConverterParameter=Session}"
+                                Command="{Binding NavigateCommand}" CommandParameter="{x:Static vm:ConsolePage.Session}" />
+                        <Button Style="{StaticResource NavButton}" Content="Sections" AutomationProperties.AutomationId="NavSections"
+                                Tag="{Binding Page, Converter={StaticResource Equals}, ConverterParameter=Sections}"
+                                Command="{Binding NavigateCommand}" CommandParameter="{x:Static vm:ConsolePage.Sections}" />
+                        <Button Style="{StaticResource NavButton}" Content="Activities" AutomationProperties.AutomationId="NavActivities"
+                                Tag="{Binding Page, Converter={StaticResource Equals}, ConverterParameter=Activities}"
+                                Command="{Binding NavigateCommand}" CommandParameter="{x:Static vm:ConsolePage.Activities}" />
+                        <Button Style="{StaticResource NavButton}" Content="Problems" AutomationProperties.AutomationId="NavProblems"
+                                Tag="{Binding Page, Converter={StaticResource Equals}, ConverterParameter=Problems}"
+                                Command="{Binding NavigateCommand}" CommandParameter="{x:Static vm:ConsolePage.Problems}" />
+                        <Button Style="{StaticResource NavButton}" Content="Results" AutomationProperties.AutomationId="NavResults"
+                                Tag="{Binding Page, Converter={StaticResource Equals}, ConverterParameter=Results}"
+                                Command="{Binding NavigateCommand}" CommandParameter="{x:Static vm:ConsolePage.Results}" />
+                    </StackPanel>
+                </StackPanel>
+
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                    <Button Style="{StaticResource CaptionButton}" Content="{Binding ThemeGlyph}" FontFamily="Segoe UI Symbol" FontSize="14"
+                            ToolTip="Switch between light and dark" Command="{Binding ToggleThemeCommand}" AutomationProperties.AutomationId="ThemeButton" />
+                    <Rectangle Width="1" Height="20" Fill="{DynamicResource TopBarDivider}" Margin="4,0" />
+                    <Button Style="{StaticResource CaptionButton}" Content="&#xE921;" ToolTip="Minimize" Click="Minimize_Click" />
+                    <Button x:Name="MaximizeButton" Style="{StaticResource CaptionButton}" Content="&#xE922;" ToolTip="Maximize" Click="MaximizeRestore_Click" />
+                    <Button Style="{StaticResource CloseCaptionButton}" Content="&#xE8BB;" ToolTip="Close (stops HASA Hub)" Click="Close_Click" />
+                </StackPanel>
+                <!-- Hub status and the signed-in teacher -->
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,14,0"
+                            Visibility="{Binding Screen, Converter={StaticResource Is}, ConverterParameter=Main}">
+                    <Ellipse Width="8" Height="8" Margin="0,1,7,0" VerticalAlignment="Center">
+                        <Ellipse.Style>
+                            <Style TargetType="Ellipse">
+                                <Setter Property="Fill" Value="#F87171" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding HubOk}" Value="True">
+                                        <Setter Property="Fill" Value="#22C55E" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Ellipse.Style>
+                    </Ellipse>
+                    <TextBlock Text="{Binding HubStatus}" Foreground="#94A3B8" VerticalAlignment="Center" AutomationProperties.AutomationId="HubStatus" />
+                    <TextBlock Text="·" Foreground="#475569" Margin="8,0" VerticalAlignment="Center" />
+                    <TextBlock Text="{Binding Teacher.FullName}" Foreground="White" FontWeight="SemiBold" VerticalAlignment="Center" />
+                </StackPanel>
+            </DockPanel>
+        </Border>
+
+        <!-- ── Setup and sign-in ──────────────────────────────────────────── -->
+        <v:SetupView Grid.Row="1" DataContext="{Binding Setup}"
+                     Visibility="{Binding DataContext.Screen, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource Is}, ConverterParameter=Setup}" />
+        <v:SignInView Grid.Row="1" DataContext="{Binding SignIn}"
+                      Visibility="{Binding DataContext.Screen, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource Is}, ConverterParameter=SignIn}" />
+
+        <!-- ── Pages ─────────────────────────────────────────────────────────── -->
+        <ContentControl Grid.Row="1" Content="{Binding CurrentPage}" Focusable="False"
+                        Visibility="{Binding Screen, Converter={StaticResource Is}, ConverterParameter=Main}" />
+    </Grid>
+</Window>

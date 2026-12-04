@@ -1,0 +1,18 @@
+{
+  "id": 216,
+  "title": "Fill In: Rectangle Constructor",
+  "topic": "O3",
+  "difficulty": "Easy",
+  "bloom": 3,
+  "type": "FillBlanks",
+  "languages": [
+    "java",
+    "csharp",
+    "cpp",
+    "python"
+  ],
+  "samples": [
+    "01",
+    "02"
+  ]
+}

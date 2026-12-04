@@ -1,0 +1,7 @@
+Max number: 42
+Max word: solo
+Numbers > 42: 0
+Words > solo: 0
+Pair: (42, solo)
+Swapped: (solo, 42)
+Repeated: [solo, solo, solo]

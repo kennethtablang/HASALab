@@ -11,6 +11,7 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\src\HasaLab.Judge\HasaLab.Judge.csproj" />
+    <ProjectReference Include="..\..\src\HasaLab.Mentor\HasaLab.Mentor.csproj" />
   </ItemGroup>
   <ItemGroup>
     <Using Include="Xunit" />

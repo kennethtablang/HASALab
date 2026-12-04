@@ -1,0 +1,14 @@
+2
+X|Laptop|10000
+Y|Mouse|1
+1
+HALF|50|1
+8
+add X 100
+add Y 100
+coupon HALF
+receipt
+remove X 100
+remove Y 99
+count
+receipt

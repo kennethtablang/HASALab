@@ -1,0 +1,14 @@
+{
+  "id": 302,
+  "title": "Parcel Fees with Records and Patterns",
+  "topic": "CS11",
+  "difficulty": "MidAverage",
+  "bloom": 3,
+  "languages": [
+    "csharp"
+  ],
+  "samples": [
+    "01",
+    "02"
+  ]
+}

@@ -8,11 +8,21 @@
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>   <!-- low-level keyboard hook P/Invoke (Phase 7) -->
   </PropertyGroup>
   <ItemGroup>
+    <!-- Update publisher key (spec 18.3), set by tools\Publish-StudentUpdate.ps1: updates must be signed by it. -->
+    <AssemblyMetadata Include="HasaUpdatePublicKey" Value="$(HasaUpdatePublicKey)" Condition="'$(HasaUpdatePublicKey)' != ''" />
+  </ItemGroup>
+  <ItemGroup>
     <PackageReference Include="AvalonEdit" Version="6.3.1.120" />
     <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
+    <!-- Talks to HASA Hub only through SignalR + the Protocol contracts; never references Hub or Data (spec 12.4). -->
+    <PackageReference Include="Microsoft.AspNetCore.SignalR.Client" Version="10.0.15" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\HasaLab.Core\HasaLab.Core.csproj" />
+    <ProjectReference Include="..\HasaLab.Protocol\HasaLab.Protocol.csproj" />
+    <ProjectReference Include="..\HasaLab.Guard\HasaLab.Guard.csproj" />
     <ProjectReference Include="..\HasaLab.Judge\HasaLab.Judge.csproj" />
+    <!-- Practice-mode AI hints. In a lab with HASA Hub these requests go through the teacher PC instead (§13.7.6). -->
+    <ProjectReference Include="..\HasaLab.Mentor\HasaLab.Mentor.csproj" />
   </ItemGroup>
 </Project>

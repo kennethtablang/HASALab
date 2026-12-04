@@ -6,5 +6,7 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\HasaLab.Judge\HasaLab.Judge.csproj" />
+    <ProjectReference Include="..\HasaLab.Data\HasaLab.Data.csproj" />
+    <ProjectReference Include="..\HasaLab.Hub\HasaLab.Hub.csproj" />
   </ItemGroup>
 </Project>

@@ -1,0 +1,14 @@
+{
+  "id": 303,
+  "title": "Word Frequency with Collections",
+  "topic": "JV5",
+  "difficulty": "Average",
+  "bloom": 3,
+  "languages": [
+    "java"
+  ],
+  "samples": [
+    "01",
+    "02"
+  ]
+}

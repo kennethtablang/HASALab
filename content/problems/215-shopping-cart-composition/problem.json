@@ -1,0 +1,19 @@
+{
+  "id": 215,
+  "title": "Shopping Cart",
+  "topic": "O15",
+  "difficulty": "ExtraHard",
+  "bloom": 3,
+  "languages": [
+    "python",
+    "csharp",
+    "java",
+    "cpp",
+    "php",
+    "javascript"
+  ],
+  "samples": [
+    "01",
+    "02"
+  ]
+}

@@ -1,0 +1,14 @@
+{
+  "id": 301,
+  "title": "Grade Report with LINQ",
+  "topic": "CS8",
+  "difficulty": "Average",
+  "bloom": 3,
+  "languages": [
+    "csharp"
+  ],
+  "samples": [
+    "01",
+    "02"
+  ]
+}

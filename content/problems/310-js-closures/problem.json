@@ -1,0 +1,14 @@
+{
+  "id": 310,
+  "title": "Closures: Counters, once and memoize",
+  "topic": "JS6",
+  "difficulty": "MidAverage",
+  "bloom": 3,
+  "languages": [
+    "javascript"
+  ],
+  "samples": [
+    "01",
+    "02"
+  ]
+}

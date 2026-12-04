@@ -1,0 +1,21 @@
+3
+R|Rice 5kg|300
+E|Eggs (dozen)|99
+M|Milk|85
+2
+BIG|20|1000
+SMALL|5|100
+13
+add R 2
+coupon BIG
+add E 5
+coupon BIG
+receipt
+remove R 1
+receipt
+coupon SMALL
+remove E 10
+count
+receipt
+remove E 1
+remove M 1

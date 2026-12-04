@@ -1,0 +1,85 @@
+<UserControl x:Class="HasaLab.Teacher.Views.SetupView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:vm="clr-namespace:HasaLab.Teacher.ViewModels"
+             xmlns:views="clr-namespace:HasaLab.Student.Views"
+             mc:Ignorable="d" d:DataContext="{d:DesignInstance Type=vm:SetupViewModel}">
+    <!-- First-run setup (§18.1): database, problem bank, first teacher account -->
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <Border Style="{StaticResource Card}" Width="560" Margin="0,60,0,40" Padding="28,24" HorizontalAlignment="Center" VerticalAlignment="Top"
+                AutomationProperties.AutomationId="SetupPanel">
+            <StackPanel>
+                <TextBlock Text="Set up HASA Console" Style="{StaticResource PageTitle}" />
+                <TextBlock Text="{Binding Message}" Style="{StaticResource Soft}" Margin="0,8,0,12" AutomationProperties.AutomationId="SetupMessage" />
+
+                <Border Style="{StaticResource ErrorStrip}" Visibility="{Binding Error, Converter={StaticResource NullToVisibility}}">
+                    <TextBlock Text="{Binding Error}" Foreground="{DynamicResource ErrorText}" TextWrapping="Wrap" AutomationProperties.AutomationId="SetupError" />
+                </Border>
+                <Border Style="{StaticResource NoticeStrip}" Visibility="{Binding Notice, Converter={StaticResource NullToVisibility}}">
+                    <TextBlock Text="{Binding Notice}" Foreground="{DynamicResource InfoText}" TextWrapping="Wrap" />
+                </Border>
+
+                <!-- Checking -->
+                <ProgressBar IsIndeterminate="True" Margin="0,6" Visibility="{Binding Step, Converter={StaticResource Is}, ConverterParameter=Checking}" />
+
+                <!-- SQL Server not reachable -->
+                <StackPanel Visibility="{Binding Step, Converter={StaticResource Is}, ConverterParameter=CannotConnect}">
+                    <TextBlock Style="{StaticResource Soft}"
+                               Text="HASA Console keeps classes, problems and results in SQL Server Express on this PC. Make sure it's installed and running, or enter the connection string of another SQL Server." />
+                    <TextBlock Text="Connection string" Style="{StaticResource FieldLabel}" />
+                    <TextBox Style="{StaticResource InputBox}" Text="{Binding ConnectionString, UpdateSourceTrigger=PropertyChanged}"
+                             IsEnabled="{Binding CanEditConnection}" AutomationProperties.AutomationId="ConnectionStringBox" />
+                    <Button Content="Try again" Style="{StaticResource PrimaryButton}" HorizontalAlignment="Left" Margin="0,14,0,0"
+                            Command="{Binding RetryCommand}" AutomationProperties.AutomationId="RetryButton" />
+                </StackPanel>
+
+                <!-- Database missing or out of date -->
+                <StackPanel Visibility="{Binding Step, Converter={StaticResource Is}, ConverterParameter=NeedsSetup}">
+                    <TextBlock Style="{StaticResource Soft}">
+                        <Run Text="HASA Console will create (or update) the database" />
+                        <Run Text="{Binding DatabaseName, Mode=OneWay}" FontWeight="SemiBold" Foreground="{DynamicResource Ink}" />
+                        <Run Text="on" />
+                        <Run Text="{Binding ServerName, Mode=OneWay}" FontWeight="SemiBold" Foreground="{DynamicResource Ink}" />
+                        <Run Text="and import the problem bank. Existing classes and results are kept." />
+                    </TextBlock>
+                    <StackPanel Orientation="Horizontal" Margin="0,14,0,0">
+                        <Button Content="Set up the database" Style="{StaticResource PrimaryButton}" Command="{Binding SetUpDatabaseCommand}"
+                                IsEnabled="{Binding IsBusy, Converter={StaticResource InverseBool}}" AutomationProperties.AutomationId="SetUpDatabaseButton" />
+                        <Button Content="Check again" Style="{StaticResource GhostButton}" Margin="8,0,0,0" Command="{Binding RetryCommand}" />
+                    </StackPanel>
+                    <ProgressBar IsIndeterminate="True" Margin="0,12,0,0" Visibility="{Binding IsBusy, Converter={StaticResource BoolToVisibility}}" />
+                </StackPanel>
+
+                <!-- First teacher account -->
+                <StackPanel Visibility="{Binding Step, Converter={StaticResource Is}, ConverterParameter=NoTeacher}">
+                    <TextBlock Style="{StaticResource Soft}" Text="Co-instructors join later with a Teacher Invite Code." />
+                    <TextBlock Text="Lab name (shown to students when they find this PC)" Style="{StaticResource FieldLabel}" />
+                    <TextBox Style="{StaticResource InputBox}" Text="{Binding LabName, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.AutomationId="LabNameBox" />
+                    <TextBlock Text="Your full name" Style="{StaticResource FieldLabel}" />
+                    <TextBox Style="{StaticResource InputBox}" Text="{Binding FullName, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.AutomationId="FullNameBox" />
+                    <TextBlock Text="Username" Style="{StaticResource FieldLabel}" />
+                    <TextBox Style="{StaticResource InputBox}" Text="{Binding Username, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.AutomationId="NewUsernameBox" />
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition />
+                            <ColumnDefinition Width="12" />
+                            <ColumnDefinition />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel>
+                            <TextBlock Text="Password (8+ characters)" Style="{StaticResource FieldLabel}" />
+                            <PasswordBox Style="{StaticResource PasswordInput}" views:PasswordBoxBinding.Password="{Binding Password}" AutomationProperties.AutomationId="NewPasswordBox" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="2">
+                            <TextBlock Text="Confirm password" Style="{StaticResource FieldLabel}" />
+                            <PasswordBox Style="{StaticResource PasswordInput}" views:PasswordBoxBinding.Password="{Binding ConfirmPassword}" AutomationProperties.AutomationId="ConfirmPasswordBox" />
+                        </StackPanel>
+                    </Grid>
+                    <Button Content="Create account" Style="{StaticResource PrimaryButton}" HorizontalAlignment="Left" Margin="0,16,0,0"
+                            Command="{Binding CreateTeacherCommand}" AutomationProperties.AutomationId="CreateTeacherButton" />
+                </StackPanel>
+            </StackPanel>
+        </Border>
+    </ScrollViewer>
+</UserControl>

@@ -33,7 +33,7 @@ public sealed class ThemeService
     {
         var merged = Application.Current.Resources.MergedDictionaries;
         var fresh = new ResourceDictionary { Source = new Uri($"Themes/{theme}.xaml", UriKind.Relative) };
-        var existing = merged.FirstOrDefault(d => d.Source?.OriginalString.StartsWith("Themes/", StringComparison.Ordinal) == true);
+        var existing = merged.FirstOrDefault(d => d.Source?.OriginalString is "Themes/Light.xaml" or "Themes/Dark.xaml");
         if (existing is null) merged.Insert(0, fresh);
         else merged[merged.IndexOf(existing)] = fresh;
 

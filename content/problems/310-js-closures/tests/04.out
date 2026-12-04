@@ -1,0 +1,5 @@
+fib(0) = 0, computed 1 new value(s)
+fib(1) = 1, computed 1 new value(s)
+fib(2) = 1, computed 1 new value(s)
+fib(78) = 8944394323791464, computed 76 new value(s)
+fib(40) = 102334155, computed 0 new value(s)

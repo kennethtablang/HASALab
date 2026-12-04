@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <AllowUnsafeBlocks>false</AllowUnsafeBlocks>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- WMI process-start events (§9.1 layer 4); polling is the fallback -->
+    <PackageReference Include="System.Management" Version="10.0.15" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\HasaLab.Core\HasaLab.Core.csproj" />
+  </ItemGroup>
+</Project>

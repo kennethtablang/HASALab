@@ -1,0 +1,7 @@
+6
+let big 1000000 -1000000 3
+let b2 1000000 1000000 3
+dot big b2
+add big b2
+rscale 1000 big
+eq big b2

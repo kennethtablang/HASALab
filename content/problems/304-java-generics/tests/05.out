@@ -1,0 +1,7 @@
+Max number: 1000000
+Max word: zzz
+Numbers > 999999: 1
+Words > zz: 1
+Pair: (1000000, zzz)
+Swapped: (zzz, 1000000)
+Repeated: [zzz, zzz, zzz]

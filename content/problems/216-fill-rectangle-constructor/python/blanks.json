@@ -1,0 +1,14 @@
+[
+  {
+    "no": 1,
+    "match": "Regex",
+    "pattern": "self\\.width\\s*=\\s*width",
+    "hint": "Store it on the object: self.<field> = <parameter>."
+  },
+  {
+    "no": 2,
+    "match": "Regex",
+    "pattern": "self\\.height\\s*=\\s*height",
+    "hint": "Store it on the object: self.<field> = <parameter>."
+  }
+]

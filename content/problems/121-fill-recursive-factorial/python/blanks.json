@@ -1,0 +1,8 @@
+[
+  {
+    "no": 3,
+    "match": "Regex",
+    "pattern": ".*\\bfactorial\\s*\\(.*",
+    "hint": "Use recursion: the answer for n uses the factorial of n - 1."
+  }
+]

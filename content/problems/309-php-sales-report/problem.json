@@ -1,0 +1,14 @@
+{
+  "id": 309,
+  "title": "Sales Report with Array Functions",
+  "topic": "PH4",
+  "difficulty": "Average",
+  "bloom": 3,
+  "languages": [
+    "php"
+  ],
+  "samples": [
+    "01",
+    "02"
+  ]
+}

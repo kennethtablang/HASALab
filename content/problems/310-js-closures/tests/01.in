@@ -1,0 +1,8 @@
+7
+counter c 10 5
+next c
+next c
+reset c
+once hello
+once world
+fib 10

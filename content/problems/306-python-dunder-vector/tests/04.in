@@ -1,0 +1,9 @@
+8
+let one 7
+bool one
+scale one 0
+sub one one
+bool one
+len one
+repr one
+dot one one

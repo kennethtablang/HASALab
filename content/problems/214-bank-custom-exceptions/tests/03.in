@@ -1,0 +1,11 @@
+10
+open A 1000
+open B 50
+transfer A B 1000
+transfer B A 1
+transfer A A 1
+withdraw A 1
+deposit B 0
+deposit Z 5
+withdraw B 1050
+balance B

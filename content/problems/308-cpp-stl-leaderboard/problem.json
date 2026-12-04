@@ -1,0 +1,14 @@
+{
+  "id": 308,
+  "title": "Leaderboard with the STL",
+  "topic": "CP6",
+  "difficulty": "MidAverage",
+  "bloom": 3,
+  "languages": [
+    "cpp"
+  ],
+  "samples": [
+    "01",
+    "02"
+  ]
+}

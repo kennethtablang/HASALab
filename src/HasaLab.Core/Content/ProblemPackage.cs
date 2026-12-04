@@ -22,8 +22,21 @@ internal static class ContentJson
 /// <summary>Per-language content of a problem (§14.2 ProblemLanguage).</summary>
 /// <param name="Starter">Code the student starts from.</param>
 /// <param name="Harness">Hidden driver appended after the student's code (§13.4); null for full programs.</param>
-/// <param name="Solution">Reference solution used to validate the problem (FR-T-06). Teacher PC only.</param>
-public sealed record ProblemLanguageContent(LanguageId Language, string Starter, string? Harness, string? Solution);
+/// <param name="Solution">
+/// Reference solution used to validate the problem (FR-T-06). Teacher PC only. For a fill-in-the-blank problem it is the
+/// template with every blank filled in, so the reference answers can be read back from it.
+/// </param>
+/// <param name="Template">Fill-in-the-blank template with <c>{{blank:n}}</c> markers (§6.2); null for other problem types.</param>
+/// <param name="Blanks">Optional per-blank answer rules and hints for <paramref name="Template"/>.</param>
+public sealed record ProblemLanguageContent(
+    LanguageId Language, string Starter, string? Harness, string? Solution,
+    string? Template = null, IReadOnlyList<BlankSpec>? Blanks = null);
+
+/// <summary>
+/// One blank of a fill-in template (§6.2, §14.2 Blank): an optional accepted-answer rule (checked before the tests run;
+/// failing it gives Blank Rule Failed) and an optional hint students see.
+/// </summary>
+public sealed record BlankSpec(int No, BlankMatchMode Match = BlankMatchMode.None, string? Pattern = null, string? Hint = null);
 
 public sealed record ProblemTest(string Name, string Input, string? ExpectedOutput, bool IsSample, int Weight);
 
@@ -79,6 +92,9 @@ public static class ProblemPackageLoader
 {
     public const string ManifestFileName = "problem.json";
 
+    /// <summary>Per-language answer rules and hints of a fill-in template: <c>&lt;language&gt;/blanks.json</c>.</summary>
+    public const string BlanksFileName = "blanks.json";
+
     /// <summary>Default base time limits per difficulty (§6.5), used when problem.json has none.</summary>
     public static int DefaultTimeLimitMs(DifficultyLevel d) => d switch
     {
@@ -118,16 +134,23 @@ public static class ProblemPackageLoader
             : [];
 
         var languageSlugs = m.Languages ?? LanguageInfo.All.Select(l => l.Slug).ToArray();
+        var fillIn = m.Type == ProblemType.FillBlanks;
         var languages = new Dictionary<LanguageId, ProblemLanguageContent>();
         foreach (var slug in languageSlugs)
         {
             var info = LanguageInfo.FindBySlug(slug)
                        ?? throw new InvalidDataException($"{manifestPath}: unknown language '{slug}'.");
             var dir = Path.Combine(directory, info.Slug);
+            // Fill-in problems start from their template, never from the default "write a whole program" starter.
             var starter = ReadOptional(dir, "starter", info)
-                          ?? (defaultStarters is not null && defaultStarters.TryGetValue(info.Id, out var d) ? d : "");
+                          ?? (!fillIn && defaultStarters is not null && defaultStarters.TryGetValue(info.Id, out var d) ? d : "");
+            var blanksPath = Path.Combine(dir, BlanksFileName);
+            var blanks = File.Exists(blanksPath)
+                ? JsonSerializer.Deserialize<List<BlankSpec>>(File.ReadAllText(blanksPath), ContentJson.Options)
+                : null;
             languages[info.Id] = new ProblemLanguageContent(
-                info.Id, starter, ReadOptional(dir, "harness", info), ReadOptional(dir, "solution", info));
+                info.Id, starter, ReadOptional(dir, "harness", info), ReadOptional(dir, "solution", info),
+                ReadOptional(dir, "template", info), blanks is { Count: > 0 } ? blanks : null);
         }
 
         return new ProblemPackage(

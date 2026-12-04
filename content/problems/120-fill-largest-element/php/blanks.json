@@ -1,0 +1,8 @@
+[
+  {
+    "no": 1,
+    "match": "Regex",
+    "pattern": "\\$nums\\[0\\]",
+    "hint": "Start from the first element, not 0: all the numbers may be negative."
+  }
+]

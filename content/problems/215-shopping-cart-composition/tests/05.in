@@ -1,0 +1,12 @@
+1
+C|Candy|1
+1
+C1|50|2
+7
+add C 1
+coupon C1
+add C 1
+coupon C1
+receipt
+remove C 1
+receipt

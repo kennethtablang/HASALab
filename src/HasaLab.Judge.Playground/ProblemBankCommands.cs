@@ -72,6 +72,19 @@ internal static class ProblemBankCommands
             foreach (var (lang, c) in p.Languages)
             {
                 var name = LanguageInfo.Get(lang).Name;
+                if (p.Type == ProblemType.FillBlanks)
+                {
+                    // §6.2: each language has a template, and its reference is that template filled in, passing its own blank rules.
+                    if (c.Template is null) { issues.Add($"{p.Slug}: {name} template missing"); continue; }
+                    if (HasaLab.Judge.Assembly.SourceAssembler.CheckTemplate(c.Template) is { } problem) issues.Add($"{p.Slug}: {name} template {problem}");
+                    if (c.Solution is null) { issues.Add($"{p.Slug}: {name} reference solution missing"); continue; }
+                    var answers = HasaLab.Judge.Assembly.SourceAssembler.TryExtractAnswers(c.Template, c.Solution);
+                    if (answers is null) { issues.Add($"{p.Slug}: {name} reference doesn't fit the template"); continue; }
+                    var rules = (c.Blanks ?? []).Select(b => new HasaLab.Judge.Assembly.BlankRule(b.No, b.Match, b.Pattern));
+                    foreach (var no in HasaLab.Judge.Assembly.SourceAssembler.CheckBlankRules(rules, answers))
+                        issues.Add($"{p.Slug}: {name} blank {no}'s rule rejects the reference answer");
+                    continue;
+                }
                 if (string.IsNullOrWhiteSpace(c.Starter)) issues.Add($"{p.Slug}: {name} starter missing");
                 // Class-based problems have a harness per language, so each language needs its own reference.
                 // Full programs share language-independent tests: one reference is enough (two is better).
@@ -83,7 +96,7 @@ internal static class ProblemBankCommands
 
         var passed = 0;
         var runs = problems.SelectMany(p => p.Languages.Values.Where(c => c.Solution is not null).Select(c => (p, c.Language))).ToList();
-        var starterRuns = problems.SelectMany(p => p.Languages.Values.Where(c => !string.IsNullOrWhiteSpace(c.Starter)).Select(c => (p, c.Language))).ToList();
+        var starterRuns = problems.Where(p => p.Type != ProblemType.FillBlanks).SelectMany(p => p.Languages.Values.Where(c => !string.IsNullOrWhiteSpace(c.Starter)).Select(c => (p, c.Language))).ToList();
 
         // Starters: students begin here, so each must compile (and must not already pass).
         await Parallel.ForEachAsync(starterRuns, new ParallelOptions { MaxDegreeOfParallelism = Math.Max(2, Environment.ProcessorCount / 2) },
