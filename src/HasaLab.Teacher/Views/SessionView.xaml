@@ -45,7 +45,23 @@
                            ToolTip="Typed on a student PC (Unlock PC…) to release its lockdown, even without the network" />
                 <TextBlock Text="{Binding UnlockCodeText}" FontFamily="{StaticResource CodeFont}" FontSize="15" FontWeight="Bold" VerticalAlignment="Center"
                            Foreground="{DynamicResource Brand}" AutomationProperties.AutomationId="UnlockCode" />
-                <TextBlock Text="{Binding UnlockCodeExpires}" FontSize="11" Foreground="{DynamicResource InkFaint}" VerticalAlignment="Center" Margin="8,0,14,0" />
+                <Button Style="{StaticResource GhostButton}" Padding="8,2" Margin="6,0,0,0" FontSize="11" Command="{Binding ToggleUnlockCodeCommand}"
+                        AutomationProperties.AutomationId="ShowUnlockCodeButton" ToolTip="Hidden in case this screen is on the projector; shown for one minute">
+                    <TextBlock>
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock">
+                                <Setter Property="Text" Value="Show" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsUnlockCodeShown}" Value="True">
+                                        <Setter Property="Text" Value="Hide" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
+                </Button>
+                <TextBlock Text="{Binding UnlockCodeExpires}" FontSize="11" Foreground="{DynamicResource InkFaint}" VerticalAlignment="Center" Margin="8,0,14,0"
+                           Visibility="{Binding IsUnlockCodeShown, Converter={StaticResource BoolToVisibility}}" />
                 <Button Content="Emergency release all" Style="{StaticResource SmallDanger}" Command="{Binding AskReleaseCommand}"
                         AutomationProperties.AutomationId="EmergencyReleaseButton" ToolTip="Releases the lockdown on every connected student PC now"
                         Visibility="{Binding IsConfirmingRelease, Converter={StaticResource InverseBoolToVisibility}}" />

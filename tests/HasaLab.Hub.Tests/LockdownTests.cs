@@ -206,6 +206,12 @@ public class LockdownTests(HubFixture hub) : IAsyncLifetime
 
         var released = new TaskCompletionSource<string>();
         ana.ReleaseLockdown += r => released.TrySetResult(r);
+
+        // Another teacher's Emergency Release All doesn't reach this class.
+        var (other, _) = await hub.CreateTeacherAsync("LK1b");
+        await hub.WithServiceAsync<SessionService, int>(s => s.EmergencyReleaseAllAsync(other.TeacherId));
+        await Task.Delay(500, Ct);
+        Assert.False(released.Task.IsCompleted);
         var told = await hub.WithServiceAsync<SessionService, int>(s => s.EmergencyReleaseAllAsync(teacher.TeacherId));
         Assert.True(told >= 1);
         Assert.Contains("released the lockdown", await released.Task.WaitAsync(TimeSpan.FromSeconds(15), Ct));

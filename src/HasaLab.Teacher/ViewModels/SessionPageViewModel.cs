@@ -121,6 +121,21 @@ public sealed partial class SessionPageViewModel : PageViewModel, IDisposable
 
     /// <summary>§9.3 fail-safe 3: the current offline unlock code, for a student PC that can't reach HASA Hub.</summary>
     [ObservableProperty] public partial string UnlockCodeText { get; set; } = "";
+
+    /// <summary>
+    /// The code is hidden unless the teacher asks for it (this screen may be on the projector, and the code lifts a
+    /// student's own lockdown). It hides itself again after a minute.
+    /// </summary>
+    [ObservableProperty] public partial bool IsUnlockCodeShown { get; set; }
+    private DateTime _unlockShownUntil;
+
+    [RelayCommand]
+    private void ToggleUnlockCode()
+    {
+        IsUnlockCodeShown = !IsUnlockCodeShown;
+        _unlockShownUntil = DateTime.UtcNow.AddMinutes(1);
+        UpdateUnlockCode();
+    }
     [ObservableProperty] public partial string UnlockCodeExpires { get; set; } = "";
 
     /// <summary>The lab secret, shown on request, for installing HASA Student (<c>LABSECRET=</c>).</summary>
@@ -295,8 +310,9 @@ public sealed partial class SessionPageViewModel : PageViewModel, IDisposable
     private void UpdateUnlockCode()
     {
         if (_labSecret is null) return;
+        if (IsUnlockCodeShown && DateTime.UtcNow > _unlockShownUntil) IsUnlockCodeShown = false;
         var (code, validFor) = _labSecret.Current(DateTimeOffset.UtcNow);
-        UnlockCodeText = HasaLab.Core.Security.UnlockCode.Format(code);
+        UnlockCodeText = IsUnlockCodeShown ? HasaLab.Core.Security.UnlockCode.Format(code) : "•••• ••••";
         UnlockCodeExpires = $"changes in {(int)validFor.TotalMinutes}:{validFor.Seconds:00}";
     }
 

@@ -64,15 +64,17 @@ public sealed class SessionService(HasaLabDbContext db, IHubContext<LabHub, ILab
     }
 
     /// <summary>
-    /// FR-T-18 Emergency Release All: every connected student PC drops its lockdown at once, whatever state the sessions
-    /// are in. Sessions go on (unlocked); PCs that aren't connected release themselves after 3 minutes without HASA Hub,
+    /// FR-T-18 Emergency Release All: every connected student PC in this teacher's sessions drops its lockdown at once,
+    /// whatever state the sessions are in. Sessions go on (unlocked); PCs that aren't connected release themselves after 3 minutes without HASA Hub,
     /// or with the offline unlock code. Returns how many PCs were told.
     /// </summary>
     public async Task<int> EmergencyReleaseAllAsync(int teacherId, CancellationToken ct = default)
     {
         if (!await db.Teachers.AnyAsync(t => t.TeacherId == teacherId, ct))
             throw new AccountException(ErrorCodes.NotFound, "Teacher not found.", 404);
-        var targets = connections.All.Select(e => e.ConnectionId).ToList();
+        // Only this teacher's sessions (any state): other teachers' classes on the same Hub aren't touched.
+        var mine = (await db.LabSessions.Where(s => s.Activity.TeacherId == teacherId).Select(s => s.LabSessionId).ToListAsync(ct)).ToHashSet();
+        var targets = connections.All.Where(e => e.LabSessionId is { } session && mine.Contains(session)).Select(e => e.ConnectionId).ToList();
         if (targets.Count > 0) await hub.Clients.Clients(targets).ReleaseLockdown("Your instructor released the lockdown on every PC.");
         return targets.Count;
     }
