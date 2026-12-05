@@ -103,8 +103,27 @@ public class SubmissionReview
     public DateTime? ReturnedAt { get; set; }
     public DateTime? StudentViewedAt { get; set; }
 
+    // v1.5: the teacher's final version (the AI's original stays untouched in AiEvaluation, FR-T-34).
+    /// <summary>The AI evaluation the review started from; null when graded without AI (FR-T-33).</summary>
+    public long? AiEvaluationId { get; set; }
+    public int? RubricId { get; set; }
+    /// <summary>The problem's points in the activity (the maximum final score).</summary>
+    public decimal MaxScore { get; set; }
+    public decimal? QualityMax { get; set; }
+    /// <summary>Share of <see cref="MaxScore"/> that correctness counts for when code quality is graded.</summary>
+    public decimal CorrectnessWeight { get; set; }
+    public string? FinalSummary { get; set; }
+    /// <summary>JSON: [{ criterionId, name, max, aiScore, score, justification }].</summary>
+    public string? FinalCriteriaJson { get; set; }
+    public string? FinalStrengthsJson { get; set; }
+    public string? FinalImprovementsJson { get; set; }
+    /// <summary>JSON: [{ startLine, endLine, severity, comment, byTeacher }].</summary>
+    public string? FinalLineCommentsJson { get; set; }
+    public DateTime UpdatedAt { get; set; }
+
     public Submission Submission { get; set; } = null!;
     public Teacher Reviewer { get; set; } = null!;
+    public AiEvaluation? Evaluation { get; set; }
 }
 
 public class ClarificationRequest
@@ -115,6 +134,8 @@ public class ClarificationRequest
     public string? TeacherReply { get; set; }
     public DateTime CreatedAt { get; set; }
     public DateTime? RepliedAt { get; set; }
+    /// <summary>When the student opened the reply (v1.5), for the unread badge.</summary>
+    public DateTime? ReplyViewedAt { get; set; }
 
     public Submission Submission { get; set; } = null!;
 }

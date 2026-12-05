@@ -95,6 +95,10 @@ public sealed class HubClient : IAsyncDisposable
     public event Action<string>? SignedOutElsewhere;
     /// <summary>An official verdict (FR-S-09).</summary>
     public event Action<VerdictReport>? VerdictReady;
+    /// <summary>§13.8: the teacher returned work ("New feedback available").</summary>
+    public event Action<WorkReturnedNotice>? WorkReturned;
+    /// <summary>FR-T-35: the teacher answered a clarification request about this submission.</summary>
+    public event Action<long>? ClarificationAnswered;
     /// <summary>After a reconnect the session was joined again; carries fresh standings (and any verdicts missed meanwhile).</summary>
     public event Action<JoinSessionResult>? SessionRejoined;
 
@@ -193,6 +197,20 @@ public sealed class HubClient : IAsyncDisposable
         SetState(HubLinkState.Offline);
     }
 
+    // ── My Work (§13.8, §15.4, FR-S-18–20) ───────────────────────────────────────────
+
+    /// <summary>Work the teacher has returned, newest session first.</summary>
+    public Task<IReadOnlyList<MyWorkActivity>> GetMyWorkAsync(CancellationToken ct = default) =>
+        SendAsync<IReadOnlyList<MyWorkActivity>>(HttpMethod.Get, MyWorkRoutes.List, null, authorized: true, ct);
+
+    /// <summary>One returned problem; opening it marks it (and any reply) as read.</summary>
+    public Task<MyWorkDetail> GetMyWorkDetailAsync(long submissionId, CancellationToken ct = default) =>
+        SendAsync<MyWorkDetail>(HttpMethod.Get, MyWorkRoutes.Detail(submissionId), null, authorized: true, ct);
+
+    /// <summary>FR-S-20: asks the teacher about a returned problem.</summary>
+    public Task<MyWorkClarification> ClarifyAsync(long submissionId, string message, CancellationToken ct = default) =>
+        PostAsync<MyWorkClarification>(MyWorkRoutes.Clarify(submissionId), new ClarifyRequest(message), authorized: true, ct);
+
     // ── Live connection (§15.1, §15.2) ─────────────────────────────────────────────
 
     public async Task ConnectAsync(CancellationToken ct = default)
@@ -234,6 +252,8 @@ public sealed class HubClient : IAsyncDisposable
             SessionEnded?.Invoke(summary);
         });
         connection.On<VerdictReport>(nameof(ILabHubClient.VerdictReady), r => VerdictReady?.Invoke(r));
+        connection.On<WorkReturnedNotice>(nameof(ILabHubClient.WorkReturned), n => WorkReturned?.Invoke(n));
+        connection.On<long>(nameof(ILabHubClient.ClarificationAnswered), id => ClarificationAnswered?.Invoke(id));
         connection.On<string>(nameof(ILabHubClient.SignedOutElsewhere), machine =>
         {
             _signedOutElsewhere = true;
@@ -452,11 +472,14 @@ public sealed class HubClient : IAsyncDisposable
             Timeout = timeout,
         };
 
-    private async Task<T> PostAsync<T>(string route, object body, bool authorized, CancellationToken ct)
+    private Task<T> PostAsync<T>(string route, object body, bool authorized, CancellationToken ct) =>
+        SendAsync<T>(HttpMethod.Post, route, body, authorized, ct);
+
+    private async Task<T> SendAsync<T>(HttpMethod method, string route, object? body, bool authorized, CancellationToken ct)
     {
         if (_http is null || BaseAddress is null)
             throw new HubClientException(HubClientException.Unreachable, "HASA Hub hasn't been found yet. Check that the teacher's PC is on.");
-        using var request = new HttpRequestMessage(HttpMethod.Post, route) { Content = JsonContent.Create(body, options: Json) };
+        using var request = new HttpRequestMessage(method, route) { Content = body is null ? null : JsonContent.Create(body, options: Json) };
         if (authorized) request.Headers.Authorization = new("Bearer", _token);
 
         HttpResponseMessage response;

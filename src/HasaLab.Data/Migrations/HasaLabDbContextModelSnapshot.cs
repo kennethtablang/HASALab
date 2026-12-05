@@ -370,6 +370,9 @@ namespace HasaLab.Data.Migrations
                     b.Property<DateTime?>("RepliedAt")
                         .HasColumnType("datetime2");
 
+                    b.Property<DateTime?>("ReplyViewedAt")
+                        .HasColumnType("datetime2");
+
                     b.Property<string>("StudentMessage")
                         .IsRequired()
                         .HasMaxLength(1000)
@@ -1312,6 +1315,9 @@ namespace HasaLab.Data.Migrations
                     b.Property<long>("SubmissionId")
                         .HasColumnType("bigint");
 
+                    b.Property<long?>("AiEvaluationId")
+                        .HasColumnType("bigint");
+
                     b.Property<decimal?>("AiQualityScore")
                         .HasPrecision(5, 2)
                         .HasColumnType("decimal(5,2)");
@@ -1319,6 +1325,21 @@ namespace HasaLab.Data.Migrations
                     b.Property<decimal>("CorrectnessScore")
                         .HasPrecision(5, 2)
                         .HasColumnType("decimal(5,2)");
+
+                    b.Property<decimal>("CorrectnessWeight")
+                        .ValueGeneratedOnAdd()
+                        .HasPrecision(4, 2)
+                        .HasColumnType("decimal(4,2)")
+                        .HasDefaultValue(0.70m);
+
+                    b.Property<string>("FinalCriteriaJson")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("FinalImprovementsJson")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("FinalLineCommentsJson")
+                        .HasColumnType("nvarchar(max)");
 
                     b.Property<decimal?>("FinalQualityScore")
                         .HasPrecision(5, 2)
@@ -1328,10 +1349,28 @@ namespace HasaLab.Data.Migrations
                         .HasPrecision(5, 2)
                         .HasColumnType("decimal(5,2)");
 
+                    b.Property<string>("FinalStrengthsJson")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("FinalSummary")
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)");
+
+                    b.Property<decimal>("MaxScore")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("decimal(5,2)");
+
+                    b.Property<decimal?>("QualityMax")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("decimal(5,2)");
+
                     b.Property<DateTime?>("ReturnedAt")
                         .HasColumnType("datetime2");
 
                     b.Property<int>("ReviewedBy")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("RubricId")
                         .HasColumnType("int");
 
                     b.Property<byte>("Status")
@@ -1344,9 +1383,16 @@ namespace HasaLab.Data.Migrations
                         .HasMaxLength(2000)
                         .HasColumnType("nvarchar(2000)");
 
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
                     b.HasKey("SubmissionId");
 
+                    b.HasIndex("AiEvaluationId");
+
                     b.HasIndex("ReviewedBy");
+
+                    b.HasIndex("RubricId");
 
                     b.HasIndex("Status");
 
@@ -1912,17 +1958,27 @@ namespace HasaLab.Data.Migrations
 
             modelBuilder.Entity("HasaLab.Core.Entities.SubmissionReview", b =>
                 {
+                    b.HasOne("HasaLab.Core.Entities.AiEvaluation", "Evaluation")
+                        .WithMany()
+                        .HasForeignKey("AiEvaluationId");
+
                     b.HasOne("HasaLab.Core.Entities.Teacher", "Reviewer")
                         .WithMany()
                         .HasForeignKey("ReviewedBy")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
+                    b.HasOne("HasaLab.Core.Entities.Rubric", null)
+                        .WithMany()
+                        .HasForeignKey("RubricId");
+
                     b.HasOne("HasaLab.Core.Entities.Submission", "Submission")
                         .WithOne()
                         .HasForeignKey("HasaLab.Core.Entities.SubmissionReview", "SubmissionId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+
+                    b.Navigation("Evaluation");
 
                     b.Navigation("Reviewer");
 

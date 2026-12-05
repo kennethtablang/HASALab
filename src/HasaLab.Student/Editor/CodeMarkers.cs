@@ -13,8 +13,8 @@ namespace HasaLab.Student.Editor;
 
 public enum MarkerSeverity { Error, Warning, Hint }
 
-/// <summary>Where a marker came from: the compiler/runtime (exact) or HASA Mentor (AI, may be wrong).</summary>
-public enum MarkerSource { Compiler, Runtime, Mentor }
+/// <summary>Where a marker came from: the compiler/runtime (exact), HASA Mentor (AI, may be wrong) or the teacher (returned work).</summary>
+public enum MarkerSource { Compiler, Runtime, Mentor, Teacher }
 
 /// <summary>
 /// A highlighted range of lines in the editor. It is anchored to the text, so it moves with the code when the
@@ -228,6 +228,7 @@ public static class CodeMarkerToolTips
         {
             MarkerSource.Compiler => "Compiler",
             MarkerSource.Runtime => "Runtime error",
+            MarkerSource.Teacher => "Teacher",
             _ => "HASA Mentor (AI)",
         };
         panel.Children.Add(new TextBlock

@@ -48,6 +48,9 @@ public sealed partial class ShellViewModel : ObservableObject
     private readonly Dictionary<int, ProblemStanding> _standings = [];
     private readonly Dictionary<int, List<VerdictReport>> _verdicts = [];
 
+    /// <summary>FR-S-18–20: returned work (Home mode only).</summary>
+    public MyWorkViewModel MyWork { get; }
+
     public ShellViewModel(JudgeEngine engine, ThemeService theme, MentorRouter mentor, ProgressStore progress,
         CodeDraftStore drafts, ProblemListViewModel problems, AboutViewModel about, AccountViewModel account, ProblemModel firstProblem)
     {
@@ -58,6 +61,7 @@ public sealed partial class ShellViewModel : ObservableObject
         Problems = problems;
         About = about;
         Account = account;
+        MyWork = new MyWorkViewModel(account, theme);
         _theme.ThemeChanged += _ =>
         {
             OnPropertyChanged(nameof(ThemeIcon));

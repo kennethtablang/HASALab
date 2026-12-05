@@ -36,12 +36,6 @@ public sealed record PlaybackStudent(int SessionStudentId, string Label)
     public override string ToString() => Label;   // the app's ComboBox shows the selected item's text
 }
 
-/// <summary>One evaluation in the AI evaluation tab (FR-T-30).</summary>
-public sealed record EvalRowView(HasaLab.Hub.Judging.EvaluationRow Row, string Student, string Problem, string Status, string Quality, string? Note, bool IsDone);
-
-/// <summary>A criterion score in the evaluation detail.</summary>
-public sealed record EvalCriterionView(string Criterion, string Score, string? Justification);
-
 /// <summary>A problem in the student's timeline.</summary>
 public sealed record PlaybackProblem(int ProblemId, string Label, IReadOnlyList<TimelineEvent> Events)
 {
@@ -58,11 +52,11 @@ public sealed partial class ResultsPageViewModel(ConsoleHost host, TeacherContex
     private IReadOnlyList<ProblemStats> _stats = [];
     private int _sessionId;
 
-    /// <summary>0 Gradebook, 1 Problems, 2 Similarity, 3 Playback, 4 AI evaluation.</summary>
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(IsGradebookTab), nameof(IsProblemsTab), nameof(IsSimilarityTab), nameof(IsPlaybackTab), nameof(IsEvaluationTab))]
+    /// <summary>0 Gradebook, 1 Problems, 2 Similarity, 3 Playback, 4 Review.</summary>
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(IsGradebookTab), nameof(IsProblemsTab), nameof(IsSimilarityTab), nameof(IsPlaybackTab), nameof(IsReviewTab))]
     public partial int Tab { get; set; }
 
-    public bool IsEvaluationTab => Tab == 4;
+    public bool IsReviewTab => Tab == 4;
 
     public bool IsGradebookTab => Tab == 0;
     public bool IsProblemsTab => Tab == 1;
@@ -75,116 +69,12 @@ public sealed partial class ResultsPageViewModel(ConsoleHost host, TeacherContex
         Tab = int.TryParse(index, out var t) ? t : 0;
         if (Tab == 2 && !_similarityLoaded) await CheckSimilarityAsync();
         if (Tab == 3 && PlaybackStudents.Count == 0) await LoadPlaybackStudentsAsync();
-        if (Tab == 4) await LoadEvaluationsAsync();
+        if (Tab == 4) await Review.ShowSessionAsync(_sessionId);
     }
 
-    // ── AI evaluation (FR-T-30; reviewing and returning is Phase 11) ─────────────────────
+    // ── Review (§13.8, FR-T-30–33) ─────────────────────────────────────────────────────
 
-    public ObservableCollection<EvalRowView> Evaluations { get; } = [];
-    public ObservableCollection<EvalCriterionView> EvalCriteria { get; } = [];
-    public ObservableCollection<string> EvalStrengths { get; } = [];
-    public ObservableCollection<string> EvalImprovements { get; } = [];
-    public ObservableCollection<string> EvalLineComments { get; } = [];
-    public ICSharpCode.AvalonEdit.Document.TextDocument EvalCode { get; } = new();
-
-    [ObservableProperty] public partial string EvalProgress { get; set; } = "";
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(HasEvalDetail))] public partial EvalRowView? SelectedEvaluation { get; set; }
-    [ObservableProperty] public partial string? EvalSummary { get; set; }
-    [ObservableProperty] public partial string EvalHeader { get; set; } = "";
-    [ObservableProperty] public partial ICSharpCode.AvalonEdit.Highlighting.IHighlightingDefinition? EvalHighlighting { get; set; }
-    public bool HasEvalDetail => SelectedEvaluation is { IsDone: true };
-
-    private bool _watchingEvaluations;
-
-    private async Task LoadEvaluationsAsync()
-    {
-        if (_sessionId == 0) return;
-        if (!_watchingEvaluations)
-        {
-            // The queue works in the background: refresh while this tab is open.
-            var service = host.Services.GetService(typeof(HasaLab.Hub.Judging.EvaluationService)) as HasaLab.Hub.Judging.EvaluationService;
-            if (service is not null)
-            {
-                service.Changed += id =>
-                {
-                    if (id == _sessionId && IsEvaluationTab) System.Windows.Application.Current?.Dispatcher.BeginInvoke(() => _ = LoadEvaluationsAsync());
-                };
-                _watchingEvaluations = true;
-            }
-        }
-        HasaLab.Hub.Judging.EvaluationProgress? progress = null;
-        if (!await RunAsync(async () => progress = await host.RunAsync<HasaLab.Hub.Judging.EvaluationService, HasaLab.Hub.Judging.EvaluationProgress>(
-                e => e.ProgressAsync(teacher.TeacherId, _sessionId)), busy: false))
-            return;
-        var keep = SelectedEvaluation?.Row.AiEvaluationId;
-        Evaluations.Clear();
-        foreach (var r in progress!.Rows)
-            Evaluations.Add(new EvalRowView(r, r.StudentName, r.ProblemCode, StatusText(r.Status),
-                r.QualityPoints is { } q && r.QualityMax is { } m ? $"{q:0.#} / {m:0.#}" : "", r.Note, r.Status == AiEvaluationStatus.Drafted));
-        var p = progress;
-        EvalProgress = p.Rows.Count == 0
-            ? "Nothing evaluated yet. HASA Mentor scores each student's final submission per problem against the problem's rubric (fill-in problems aren't evaluated)."
-            : $"{p.Drafted} ready · {p.Queued + p.Running} in the queue" + (p.Running > 0 ? " (one being evaluated now)" : "") +
-              (p.Deferred > 0 ? $" · {p.Deferred} waiting for an AI" : "") + (p.NeedsReview > 0 ? $" · {p.NeedsReview} need you" : "") + (p.Failed > 0 ? $" · {p.Failed} failed" : "") +
-              ". Drafts only: students see nothing until you return their work.";
-        SelectedEvaluation = Evaluations.FirstOrDefault(e => e.Row.AiEvaluationId == keep);
-    }
-
-    private static string StatusText(AiEvaluationStatus status) => status switch
-    {
-        AiEvaluationStatus.Queued => "In the queue",
-        AiEvaluationStatus.Running => "Evaluating…",
-        AiEvaluationStatus.Drafted => "Ready",
-        AiEvaluationStatus.Deferred => "Waiting for an AI",
-        AiEvaluationStatus.NeedsManualReview => "Needs you",
-        _ => "Failed",
-    };
-
-    [RelayCommand]
-    private async Task EvaluateAllAsync()
-    {
-        if (_sessionId == 0) return;
-        var count = 0;
-        if (await RunAsync(async () => count = await host.RunAsync<HasaLab.Hub.Judging.EvaluationService, int>(e => e.QueueAsync(teacher.TeacherId, _sessionId)), busy: false))
-        {
-            Notice = count == 0 ? "Everything is already evaluated or in the queue." : $"{count} submission{(count == 1 ? "" : "s")} added to the AI queue.";
-            await LoadEvaluationsAsync();
-        }
-    }
-
-    [RelayCommand]
-    private async Task RegenerateAsync()
-    {
-        if (SelectedEvaluation is not { } row) return;
-        if (await RunAsync(() => host.RunAsync<HasaLab.Hub.Judging.EvaluationService, int>(e => e.QueueAsync(teacher.TeacherId, _sessionId, [row.Row.SessionStudentId], regenerate: true)), busy: false))
-        {
-            Notice = $"{row.Student}'s evaluations will be written again.";
-            await LoadEvaluationsAsync();
-        }
-    }
-
-    partial void OnSelectedEvaluationChanged(EvalRowView? value)
-    {
-        EvalCriteria.Clear();
-        EvalStrengths.Clear();
-        EvalImprovements.Clear();
-        EvalLineComments.Clear();
-        EvalSummary = null;
-        EvalCode.Text = "";
-        if (value is not { IsDone: true }) return;
-        _ = RunAsync(async () =>
-        {
-            var d = await host.RunAsync<HasaLab.Hub.Judging.EvaluationService, HasaLab.Hub.Judging.EvaluationDetail>(e => e.DetailAsync(teacher.TeacherId, value.Row.AiEvaluationId));
-            EvalHeader = $"{d.Row.StudentName} · {d.Row.ProblemCode} · {d.LanguageName} · quality {d.Row.QualityPoints:0.#} / {d.Row.QualityMax:0.#} · {d.ModelId}";
-            EvalSummary = d.Summary;
-            foreach (var c in d.Criteria) EvalCriteria.Add(new EvalCriterionView(c.Criterion, $"{c.Score:0.#} / {c.Max}", c.Justification));
-            foreach (var s in d.Strengths) EvalStrengths.Add("✓ " + s);
-            foreach (var i in d.Improvements) EvalImprovements.Add((i.Line is { } l ? $"Line {l}: " : "") + $"{i.Title}. {i.Explanation}" + (i.ExampleSnippet is { } snip ? $"\n    {snip.Replace("\n", "\n    ")}" : ""));
-            foreach (var l in d.LineComments) EvalLineComments.Add($"Line {l.StartLine}{(l.EndLine > l.StartLine ? "–" + l.EndLine : "")} · {l.Severity}: {l.Comment}");
-            EvalHighlighting = HasaLab.Student.Editor.EditorHighlighting.For(LanguageInfo.All.First(x => x.Name == d.LanguageName), theme.IsDark);
-            EvalCode.Text = d.Code;
-        }, busy: false);
-    }
+    public ReviewViewModel Review { get; } = new(host, teacher, theme);
 
     // ── Problems (FR-T-21) ───────────────────────────────────────────────────────────────
 
@@ -442,14 +332,12 @@ public sealed partial class ResultsPageViewModel(ConsoleHost host, TeacherContex
         PlaybackStudents.Clear();
         PlaybackProblems.Clear();
         ClearPlayback();
-        Evaluations.Clear();
-        SelectedEvaluation = null;
         IReadOnlyList<ProblemStats> stats = [];
         if (await RunAsync(async () => stats = await host.RunAsync<AnalyticsService, IReadOnlyList<ProblemStats>>(a => a.ProblemStatsAsync(teacher.TeacherId, labSessionId)), busy: false))
             ShowStats(stats);
         if (Tab == 2) await CheckSimilarityAsync();
         if (Tab == 3) await LoadPlaybackStudentsAsync();
-        if (Tab == 4) await LoadEvaluationsAsync();
+        if (Tab == 4) await Review.ShowSessionAsync(_sessionId);
         Columns.Clear();
         foreach (var p in book!.Problems) Columns.Add($"{p.Code} · {p.Points:0.##} pts");
         TotalHeader = $"Total / {book.MaxTotal:0.##}";

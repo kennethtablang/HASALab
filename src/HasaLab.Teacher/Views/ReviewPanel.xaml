@@ -1,0 +1,264 @@
+<UserControl x:Class="HasaLab.Teacher.Views.ReviewPanel"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:vm="clr-namespace:HasaLab.Teacher.ViewModels"
+             xmlns:t="clr-namespace:HasaLab.Hub.Teaching;assembly=HasaLab.Hub"
+             xmlns:avalon="http://icsharpcode.net/sharpdevelop/avalonedit"
+             mc:Ignorable="d" d:DataContext="{d:DesignInstance Type=vm:ReviewViewModel}">
+    <!-- Results → Review (§13.8, FR-T-31–33): review HASA Mentor's drafts, approve, return work -->
+    <UserControl.Resources>
+        <Style x:Key="Section" TargetType="TextBlock" BasedOn="{StaticResource PanelHeading}">
+            <Setter Property="Margin" Value="0,14,0,6" />
+        </Style>
+        <Style x:Key="SmallBox" TargetType="TextBox" BasedOn="{StaticResource InputBox}">
+            <Setter Property="Height" Value="Auto" />
+            <Setter Property="MinHeight" Value="28" />
+            <Setter Property="Padding" Value="6,4" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+            <Setter Property="IsReadOnly" Value="{Binding DataContext.IsReturned, RelativeSource={RelativeSource AncestorType=UserControl}}" />
+        </Style>
+    </UserControl.Resources>
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <!-- Toolbar -->
+        <DockPanel Margin="0,0,0,8">
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Top">
+                <Button Content="✦ Evaluate with AI" Style="{StaticResource ButtonBase}" Margin="0,0,8,0" Command="{Binding EvaluateAllCommand}"
+                        ToolTip="Queue every student's final submission for HASA Mentor" AutomationProperties.AutomationId="EvaluateAllButton" />
+                <Button Content="Return approved" Style="{StaticResource ButtonBase}" Margin="0,0,8,0" Command="{Binding ReturnApprovedCommand}"
+                        IsEnabled="{Binding SessionEnded}" ToolTip="Return everything you approved to the students"
+                        AutomationProperties.AutomationId="ReturnApprovedButton" />
+                <Button Content="Approve all and return" Style="{StaticResource PrimaryButton}" Command="{Binding ApproveAllAndReturnCommand}"
+                        IsEnabled="{Binding SessionEnded}"
+                        ToolTip="Approve everything not yet reviewed as it stands (HASA Mentor's draft, or the test score alone) and return it all"
+                        AutomationProperties.AutomationId="ApproveAllButton" />
+            </StackPanel>
+            <ComboBox DockPanel.Dock="Left" Width="200" ItemsSource="{Binding Filters}" SelectedItem="{Binding Filter}" VerticalAlignment="Top"
+                      AutomationProperties.AutomationId="ReviewFilter" />
+            <StackPanel Margin="12,0,16,0">
+                <TextBlock Text="{Binding Progress}" FontWeight="SemiBold" TextWrapping="Wrap" AutomationProperties.AutomationId="ReviewProgress" />
+                <TextBlock Text="{Binding AiProgress}" Style="{StaticResource Soft}" FontSize="12" TextWrapping="Wrap" AutomationProperties.AutomationId="AiProgress" />
+            </StackPanel>
+        </DockPanel>
+
+        <StackPanel Grid.Row="1">
+            <Border Style="{StaticResource ErrorStrip}" Visibility="{Binding Error, Converter={StaticResource NullToVisibility}}">
+                <TextBlock Text="{Binding Error}" Foreground="{DynamicResource ErrorText}" TextWrapping="Wrap" AutomationProperties.AutomationId="ReviewError" />
+            </Border>
+            <Border Style="{StaticResource NoticeStrip}" Visibility="{Binding Notice, Converter={StaticResource NullToVisibility}}">
+                <TextBlock Text="{Binding Notice}" Foreground="{DynamicResource InfoText}" TextWrapping="Wrap" AutomationProperties.AutomationId="ReviewNotice" />
+            </Border>
+        </StackPanel>
+
+        <Grid Grid.Row="2">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="240" />
+                <ColumnDefinition Width="10" />
+                <ColumnDefinition Width="*" MinWidth="320" />
+                <ColumnDefinition Width="10" />
+                <ColumnDefinition Width="400" />
+            </Grid.ColumnDefinitions>
+
+            <!-- The queue -->
+            <Border Style="{StaticResource Card}" Padding="6">
+                <ListBox Style="{StaticResource RowList}" ItemsSource="{Binding Rows}" SelectedItem="{Binding SelectedRow}" AutomationProperties.AutomationId="ReviewList">
+                    <ListBox.ItemTemplate>
+                        <DataTemplate DataType="{x:Type vm:ReviewRowView}">
+                            <StackPanel>
+                                <DockPanel>
+                                    <TextBlock DockPanel.Dock="Right" Text="{Binding Score}" FontWeight="SemiBold" FontSize="12" Margin="6,0,0,0" />
+                                    <TextBlock TextTrimming="CharacterEllipsis"><Run Text="{Binding Student, Mode=OneWay}" FontWeight="SemiBold" /><Run Text=" · " /><Run Text="{Binding Problem, Mode=OneWay}" /></TextBlock>
+                                </DockPanel>
+                                <TextBlock x:Name="State" Text="{Binding State}" FontSize="12" Foreground="{DynamicResource InkFaint}" />
+                                <TextBlock Text="{Binding Note}" FontSize="11" Foreground="{DynamicResource WarningText}"
+                                           Visibility="{Binding Note, Converter={StaticResource NullToVisibility}}" />
+                            </StackPanel>
+                            <DataTemplate.Triggers>
+                                <DataTrigger Binding="{Binding Kind}" Value="{x:Static t:ReviewState.Returned}">
+                                    <Setter TargetName="State" Property="Foreground" Value="{DynamicResource Pass}" />
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding Kind}" Value="{x:Static t:ReviewState.Approved}">
+                                    <Setter TargetName="State" Property="Foreground" Value="{DynamicResource Brand}" />
+                                </DataTrigger>
+                            </DataTemplate.Triggers>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+            </Border>
+
+            <!-- Code with the line comments marked -->
+            <Grid Grid.Column="2" Visibility="{Binding HasDetail, Converter={StaticResource BoolToVisibility}}">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+                <StackPanel Margin="0,0,0,6">
+                    <TextBlock Text="{Binding Header}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" AutomationProperties.AutomationId="ReviewHeader" />
+                    <TextBlock Text="{Binding TestsText}" Style="{StaticResource Soft}" FontSize="12" />
+                    <TextBlock Text="{Binding CompileOutput}" FontFamily="{StaticResource CodeFont}" FontSize="11" Foreground="{DynamicResource ErrorText}" TextWrapping="Wrap"
+                               MaxHeight="60" Visibility="{Binding CompileOutput, Converter={StaticResource NullToVisibility}}" />
+                </StackPanel>
+                <avalon:TextEditor x:Name="ReviewCode" Grid.Row="1" IsReadOnly="True" FontFamily="{StaticResource CodeFont}" FontSize="13" ShowLineNumbers="True"
+                                   LineNumbersForeground="{DynamicResource EditorLineNumbers}" Background="{DynamicResource EditorBackground}"
+                                   Foreground="{DynamicResource EditorForeground}" BorderBrush="{DynamicResource Line}" BorderThickness="1" Padding="4,6,0,0"
+                                   HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto"
+                                   Document="{Binding Code}" SyntaxHighlighting="{Binding Highlighting}" AutomationProperties.AutomationId="ReviewCode" />
+                <Border Grid.Row="2" Style="{StaticResource Card}" Padding="10,8" Margin="0,8,0,0">
+                    <DockPanel>
+                        <DockPanel DockPanel.Dock="Top">
+                            <Button DockPanel.Dock="Right" Content="+ Comment at the cursor line" Style="{StaticResource SmallButton}" Command="{Binding AddLineCommentCommand}"
+                                    Visibility="{Binding CanEdit, Converter={StaticResource BoolToVisibility}}" AutomationProperties.AutomationId="AddLineCommentButton" />
+                            <TextBlock Text="LINE COMMENTS" Style="{StaticResource PanelHeading}" Margin="0" VerticalAlignment="Center" />
+                        </DockPanel>
+                        <ScrollViewer MaxHeight="220" VerticalScrollBarVisibility="Auto" Margin="0,6,0,0">
+                            <ItemsControl ItemsSource="{Binding LineComments}" AutomationProperties.AutomationId="LineCommentList">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate DataType="{x:Type vm:LineCommentRow}">
+                                        <StackPanel Margin="0,0,0,10">
+                                            <DockPanel>
+                                                <Button DockPanel.Dock="Right" Content="✕" Style="{StaticResource GhostButton}" Padding="8,2" Margin="4,0,0,0" ToolTip="Remove this comment"
+                                                        Command="{Binding DataContext.RemoveLineCommentCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}"
+                                                        Visibility="{Binding DataContext.CanEdit, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={StaticResource BoolToVisibility}}" />
+                                                <TextBlock Text="{Binding Origin}" FontSize="11" Foreground="{DynamicResource InkFaint}" VerticalAlignment="Center" Width="30" />
+                                                <TextBlock Text="Line" FontSize="12" VerticalAlignment="Center" Margin="0,0,4,0" />
+                                                <TextBox Style="{StaticResource SmallBox}" Width="46" TextWrapping="NoWrap" VerticalAlignment="Center" Text="{Binding Line, UpdateSourceTrigger=PropertyChanged}" ToolTip="First line" />
+                                                <TextBlock Text="–" VerticalAlignment="Center" Margin="4,0" />
+                                                <TextBox Style="{StaticResource SmallBox}" Width="46" TextWrapping="NoWrap" VerticalAlignment="Center" Text="{Binding EndLine, UpdateSourceTrigger=PropertyChanged}" ToolTip="Last line" />
+                                                <ComboBox Width="130" Margin="8,0,0,0" HorizontalAlignment="Left" VerticalAlignment="Center" ItemsSource="{Binding Severities}" SelectedItem="{Binding Severity}"
+                                                          IsEnabled="{Binding DataContext.CanEdit, RelativeSource={RelativeSource AncestorType=UserControl}}" />
+                                            </DockPanel>
+                                            <TextBox Style="{StaticResource SmallBox}" Margin="0,4,0,0" FontSize="12" Text="{Binding Comment, UpdateSourceTrigger=PropertyChanged}" ToolTip="The comment (the student sees it on the line)" />
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </ScrollViewer>
+                    </DockPanel>
+                </Border>
+            </Grid>
+
+            <!-- Scores and feedback -->
+            <Border Grid.Column="4" Style="{StaticResource Card}" Padding="14,10" Visibility="{Binding HasDetail, Converter={StaticResource BoolToVisibility}}">
+                <DockPanel>
+                    <StackPanel DockPanel.Dock="Bottom" Margin="0,10,0,0">
+                        <TextBlock Text="Returned: the student can see this. Returned work can't be changed." Style="{StaticResource Soft}" FontSize="12" TextWrapping="Wrap"
+                                   Visibility="{Binding IsReturned, Converter={StaticResource BoolToVisibility}}" />
+                        <WrapPanel HorizontalAlignment="Right" Visibility="{Binding CanEdit, Converter={StaticResource BoolToVisibility}}">
+                            <Button Content="Regenerate" Style="{StaticResource GhostButton}" Margin="0,0,6,0" Command="{Binding RegenerateCommand}"
+                                    ToolTip="Ask HASA Mentor for a fresh draft" AutomationProperties.AutomationId="RegenerateButton" />
+                            <Button Content="Save draft" Style="{StaticResource ButtonBase}" Margin="0,0,6,0" Command="{Binding SaveDraftCommand}" AutomationProperties.AutomationId="SaveDraftButton" />
+                            <Button Content="✓ Approve" Style="{StaticResource ButtonBase}" Margin="0,0,6,0" Command="{Binding ApproveCommand}"
+                                    ToolTip="Approve and go to the next one to review" AutomationProperties.AutomationId="ApproveButton" />
+                            <Button Content="↩ Return" Style="{StaticResource PrimaryButton}" Command="{Binding ReturnOneCommand}"
+                                    ToolTip="Approve and return this one to the student now" AutomationProperties.AutomationId="ReturnOneButton" />
+                        </WrapPanel>
+                    </StackPanel>
+                    <ScrollViewer x:Name="FeedbackScroll" VerticalScrollBarVisibility="Auto">
+                        <StackPanel>
+                            <TextBlock Text="{Binding ScoreText}" FontSize="15" FontWeight="Bold" TextWrapping="Wrap" AutomationProperties.AutomationId="ReviewScore" />
+                            <TextBlock Text="{Binding Remark}" Foreground="{DynamicResource WarningText}" FontSize="12" TextWrapping="Wrap" Margin="0,4,0,0"
+                                       Visibility="{Binding Remark, Converter={StaticResource NullToVisibility}}" AutomationProperties.AutomationId="ReviewRemark" />
+                            <CheckBox Content="Grade code quality with the rubric" IsChecked="{Binding GradeQuality}" Margin="0,10,0,0" IsEnabled="{Binding CanEdit}"
+                                      AutomationProperties.AutomationId="GradeQualityBox" />
+
+                            <TextBlock Text="RUBRIC" Style="{StaticResource Section}" />
+                            <ItemsControl ItemsSource="{Binding Criteria}" AutomationProperties.AutomationId="ReviewCriteria">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate DataType="{x:Type vm:CriterionScoreRow}">
+                                        <StackPanel Margin="0,0,0,10">
+                                            <DockPanel>
+                                                <TextBlock DockPanel.Dock="Right" Text="{Binding MaxText}" VerticalAlignment="Center" Margin="4,0,0,0" />
+                                                <TextBox DockPanel.Dock="Right" Style="{StaticResource SmallBox}" Width="52" Text="{Binding Score, UpdateSourceTrigger=PropertyChanged}"
+                                                         HorizontalContentAlignment="Right" ToolTip="Score"
+                                                         AutomationProperties.Name="{Binding Name, StringFormat='{}{0} score'}" />
+                                                <TextBlock DockPanel.Dock="Right" Text="{Binding AiText}" FontSize="11" Foreground="{DynamicResource InkFaint}" VerticalAlignment="Center" Margin="0,0,8,0" />
+                                                <TextBlock Text="{Binding Name}" FontWeight="SemiBold" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" ToolTip="{Binding Description}" />
+                                            </DockPanel>
+                                            <TextBox Style="{StaticResource SmallBox}" Margin="0,4,0,0" FontSize="12" Text="{Binding Justification, UpdateSourceTrigger=PropertyChanged}"
+                                                     ToolTip="Why this score (the student sees it)"
+                                                     AutomationProperties.Name="{Binding Name, StringFormat='Why this {0} score'}" />
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+
+                            <TextBlock Text="SUMMARY" Style="{StaticResource Section}" />
+                            <TextBox Style="{StaticResource SmallBox}" MinHeight="52" AcceptsReturn="True" Text="{Binding Summary, UpdateSourceTrigger=PropertyChanged}"
+                                     AutomationProperties.AutomationId="ReviewSummaryBox" />
+
+                            <DockPanel Margin="0,14,0,6">
+                                <Button DockPanel.Dock="Right" Content="+ Add" Style="{StaticResource SmallButton}" Command="{Binding AddStrengthCommand}"
+                                        Visibility="{Binding CanEdit, Converter={StaticResource BoolToVisibility}}" />
+                                <TextBlock Text="STRENGTHS" Style="{StaticResource PanelHeading}" Margin="0" VerticalAlignment="Center" />
+                            </DockPanel>
+                            <ItemsControl ItemsSource="{Binding Strengths}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate DataType="{x:Type vm:TextRow}">
+                                        <DockPanel Margin="0,0,0,4">
+                                            <Button DockPanel.Dock="Right" Content="✕" Style="{StaticResource GhostButton}" Padding="8,2" Margin="4,0,0,0"
+                                                    Command="{Binding DataContext.RemoveStrengthCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}"
+                                                    Visibility="{Binding DataContext.CanEdit, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={StaticResource BoolToVisibility}}" />
+                                            <TextBox Style="{StaticResource SmallBox}" Text="{Binding Text, UpdateSourceTrigger=PropertyChanged}" />
+                                        </DockPanel>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+
+                            <DockPanel Margin="0,14,0,6">
+                                <Button DockPanel.Dock="Right" Content="+ Add" Style="{StaticResource SmallButton}" Command="{Binding AddImprovementCommand}"
+                                        Visibility="{Binding CanEdit, Converter={StaticResource BoolToVisibility}}" />
+                                <TextBlock Text="HOW TO IMPROVE" Style="{StaticResource PanelHeading}" Margin="0" VerticalAlignment="Center" />
+                            </DockPanel>
+                            <ItemsControl ItemsSource="{Binding Improvements}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate DataType="{x:Type vm:ImprovementEditRow}">
+                                        <Border BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1" Padding="0,0,0,8" Margin="0,0,0,8">
+                                            <StackPanel>
+                                                <DockPanel>
+                                                    <Button DockPanel.Dock="Right" Content="✕" Style="{StaticResource GhostButton}" Padding="8,2" Margin="4,0,0,0"
+                                                            Command="{Binding DataContext.RemoveImprovementCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}"
+                                                            Visibility="{Binding DataContext.CanEdit, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={StaticResource BoolToVisibility}}" />
+                                                    <TextBox DockPanel.Dock="Right" Style="{StaticResource SmallBox}" Width="48" Text="{Binding Line, UpdateSourceTrigger=PropertyChanged}" ToolTip="Line (optional)" Margin="6,0,0,0" />
+                                                    <TextBox Style="{StaticResource SmallBox}" FontWeight="SemiBold" Text="{Binding Title, UpdateSourceTrigger=PropertyChanged}" ToolTip="Title" />
+                                                </DockPanel>
+                                                <TextBox Style="{StaticResource SmallBox}" Margin="0,4,0,0" FontSize="12" Text="{Binding Explanation, UpdateSourceTrigger=PropertyChanged}" ToolTip="Explanation" />
+                                                <TextBox Style="{StaticResource SmallBox}" Margin="0,4,0,0" FontSize="12" FontFamily="{StaticResource CodeFont}" AcceptsReturn="True"
+                                                         Text="{Binding Example, UpdateSourceTrigger=PropertyChanged}" ToolTip="A short example (optional)" />
+                                            </StackPanel>
+                                        </Border>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+
+                            <TextBlock Text="YOUR COMMENT TO THE STUDENT" Style="{StaticResource Section}" />
+                            <TextBox Style="{StaticResource SmallBox}" MinHeight="52" AcceptsReturn="True" Text="{Binding TeacherComment, UpdateSourceTrigger=PropertyChanged}"
+                                     AutomationProperties.AutomationId="TeacherCommentBox" />
+
+                            <StackPanel Visibility="{Binding Questions.Count, Converter={StaticResource CountToVisibility}}">
+                                <TextBlock Text="QUESTIONS FROM THE STUDENT" Style="{StaticResource Section}" />
+                                <ItemsControl ItemsSource="{Binding Questions}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate DataType="{x:Type t:ClarificationItem}">
+                                            <StackPanel Margin="0,0,0,8">
+                                                <TextBlock Text="{Binding Message}" TextWrapping="Wrap" />
+                                                <TextBlock Text="{Binding Reply, TargetNullValue='Not answered yet: reply in the Inbox.'}" FontSize="12" Foreground="{DynamicResource InkSoft}" TextWrapping="Wrap" Margin="12,2,0,0" />
+                                            </StackPanel>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </StackPanel>
+                        </StackPanel>
+                    </ScrollViewer>
+                </DockPanel>
+            </Border>
+        </Grid>
+    </Grid>
+</UserControl>

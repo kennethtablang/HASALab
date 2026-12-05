@@ -12,6 +12,7 @@ using Microsoft.Extensions.DependencyInjection;
 namespace HasaLab.Hub.Tests;
 
 /// <summary>Phase 10 (§13.7, FR-T-28–30, 36): AI settings, rubrics and the evaluation queue, with a fake AI.</summary>
+[Collection(AiSettingsCollection.Name)]
 public class EvaluationTests(HubFixture hub) : IAsyncLifetime
 {
     /// <summary>A stand-in AI: answers, is down, or talks nonsense, as the test says.</summary>

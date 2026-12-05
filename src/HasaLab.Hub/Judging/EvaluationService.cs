@@ -163,7 +163,7 @@ public sealed class EvaluationService(
         await using var db = await dbFactory.CreateDbContextAsync(ct);
         var row = await Rows(db, e => e.AiEvaluationId == aiEvaluationId && e.Submission.SessionStudent.LabSession.Activity.TeacherId == teacherId).SingleOrDefaultAsync(ct)
                   ?? throw new AccountException(ErrorCodes.NotFound, "That evaluation was not found.", 404);
-        var eval = await db.AiEvaluations.Where(e => e.AiEvaluationId == aiEvaluationId)
+        var eval = await db.AiEvaluations.Where(e => e.AiEvaluationId == aiEvaluationId).AsSplitQuery()
             .Select(e => new
             {
                 e.ModelId, e.Summary, e.StrengthsJson, e.ImprovementsJson, e.Submission.SourceCode, e.Submission.LanguageId, e.Submission.ProblemId,

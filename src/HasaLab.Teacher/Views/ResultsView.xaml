@@ -5,6 +5,7 @@
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:vm="clr-namespace:HasaLab.Teacher.ViewModels"
              xmlns:avalon="http://icsharpcode.net/sharpdevelop/avalonedit"
+             xmlns:v="clr-namespace:HasaLab.Teacher.Views"
              mc:Ignorable="d" d:DataContext="{d:DesignInstance Type=vm:ResultsPageViewModel}">
     <UserControl.Resources>
         <Style x:Key="TabButton" TargetType="Button" BasedOn="{StaticResource GhostButton}">
@@ -85,7 +86,7 @@
                     <Button Content="Problems" Style="{StaticResource TabButton}" Tag="{Binding IsProblemsTab}" Command="{Binding ShowTabCommand}" CommandParameter="1" AutomationProperties.AutomationId="ProblemsTab" />
                     <Button Content="Similarity check" Style="{StaticResource TabButton}" Tag="{Binding IsSimilarityTab}" Command="{Binding ShowTabCommand}" CommandParameter="2" AutomationProperties.AutomationId="SimilarityTab" />
                     <Button Content="Playback" Style="{StaticResource TabButton}" Tag="{Binding IsPlaybackTab}" Command="{Binding ShowTabCommand}" CommandParameter="3" AutomationProperties.AutomationId="PlaybackTab" />
-                    <Button Content="AI evaluation" Style="{StaticResource TabButton}" Tag="{Binding IsEvaluationTab}" Command="{Binding ShowTabCommand}" CommandParameter="4" AutomationProperties.AutomationId="EvaluationTab" />
+                    <Button Content="Review" Style="{StaticResource TabButton}" Tag="{Binding IsReviewTab}" Command="{Binding ShowTabCommand}" CommandParameter="4" AutomationProperties.AutomationId="ReviewTab" />
                 </StackPanel>
             </StackPanel>
 
@@ -246,95 +247,9 @@
             </Grid>
 
 
-            <!-- ── AI evaluation (FR-T-30) ── -->
-            <Grid Visibility="{Binding IsEvaluationTab, Converter={StaticResource BoolToVisibility}}">
-                <Grid.RowDefinitions>
-                    <RowDefinition Height="Auto" />
-                    <RowDefinition Height="*" />
-                </Grid.RowDefinitions>
-                <DockPanel Margin="0,0,0,8">
-                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
-                        <Button Content="Regenerate" Style="{StaticResource ButtonBase}" Margin="0,0,8,0" Command="{Binding RegenerateCommand}"
-                                ToolTip="Evaluate the selected student's final submissions again" AutomationProperties.AutomationId="RegenerateButton" />
-                        <Button Content="✦ Evaluate with AI" Style="{StaticResource PrimaryButton}" Command="{Binding EvaluateAllCommand}"
-                                ToolTip="Queue every student's final submission per problem" AutomationProperties.AutomationId="EvaluateAllButton" />
-                    </StackPanel>
-                    <TextBlock Text="{Binding EvalProgress}" Style="{StaticResource Soft}" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,16,0"
-                               AutomationProperties.AutomationId="EvalProgress" />
-                </DockPanel>
-                <Grid Grid.Row="1">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="380" />
-                        <ColumnDefinition Width="12" />
-                        <ColumnDefinition Width="*" />
-                    </Grid.ColumnDefinitions>
-                    <Border Style="{StaticResource Card}" Padding="6">
-                        <ListBox Style="{StaticResource RowList}" ItemsSource="{Binding Evaluations}" SelectedItem="{Binding SelectedEvaluation}" AutomationProperties.AutomationId="EvaluationList">
-                            <ListBox.ItemTemplate>
-                                <DataTemplate DataType="{x:Type vm:EvalRowView}">
-                                    <StackPanel>
-                                        <DockPanel>
-                                            <TextBlock DockPanel.Dock="Right" Text="{Binding Quality}" FontWeight="SemiBold" />
-                                            <TextBlock TextTrimming="CharacterEllipsis"><Run Text="{Binding Student, Mode=OneWay}" FontWeight="SemiBold" /><Run Text=" · " /><Run Text="{Binding Problem, Mode=OneWay}" /></TextBlock>
-                                        </DockPanel>
-                                        <TextBlock x:Name="State" Text="{Binding Status}" FontSize="12" Foreground="{DynamicResource InkFaint}" />
-                                        <TextBlock Text="{Binding Note}" FontSize="11" Foreground="{DynamicResource WarningText}" TextWrapping="Wrap"
-                                                   Visibility="{Binding Note, Converter={StaticResource NullToVisibility}}" />
-                                    </StackPanel>
-                                    <DataTemplate.Triggers>
-                                        <DataTrigger Binding="{Binding IsDone}" Value="True">
-                                            <Setter TargetName="State" Property="Foreground" Value="{DynamicResource Pass}" />
-                                        </DataTrigger>
-                                    </DataTemplate.Triggers>
-                                </DataTemplate>
-                            </ListBox.ItemTemplate>
-                        </ListBox>
-                    </Border>
-                    <Grid Grid.Column="2" Visibility="{Binding HasEvalDetail, Converter={StaticResource BoolToVisibility}}">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition />
-                            <ColumnDefinition Width="12" />
-                            <ColumnDefinition Width="*" />
-                        </Grid.ColumnDefinitions>
-                        <Border Style="{StaticResource Card}" Padding="14,10">
-                            <ScrollViewer VerticalScrollBarVisibility="Auto">
-                                <StackPanel>
-                                    <TextBlock Text="{Binding EvalHeader}" FontSize="12" Foreground="{DynamicResource InkSoft}" TextWrapping="Wrap" />
-                                    <TextBlock Text="{Binding EvalSummary}" TextWrapping="Wrap" Margin="0,8,0,10" FontWeight="SemiBold" AutomationProperties.AutomationId="EvalSummary" />
-                                    <TextBlock Text="RUBRIC" Style="{StaticResource PanelHeading}" Margin="0,0,0,4" />
-                                    <ItemsControl ItemsSource="{Binding EvalCriteria}" AutomationProperties.AutomationId="EvalCriteria">
-                                        <ItemsControl.ItemTemplate>
-                                            <DataTemplate DataType="{x:Type vm:EvalCriterionView}">
-                                                <StackPanel Margin="0,0,0,8">
-                                                    <DockPanel>
-                                                        <TextBlock DockPanel.Dock="Right" Text="{Binding Score}" FontWeight="Bold" />
-                                                        <TextBlock Text="{Binding Criterion}" FontWeight="SemiBold" />
-                                                    </DockPanel>
-                                                    <TextBlock Text="{Binding Justification}" FontSize="12" Foreground="{DynamicResource InkSoft}" TextWrapping="Wrap" />
-                                                </StackPanel>
-                                            </DataTemplate>
-                                        </ItemsControl.ItemTemplate>
-                                    </ItemsControl>
-                                    <TextBlock Text="STRENGTHS" Style="{StaticResource PanelHeading}" Margin="0,6,0,4" />
-                                    <ItemsControl ItemsSource="{Binding EvalStrengths}">
-                                        <ItemsControl.ItemTemplate><DataTemplate><TextBlock Text="{Binding}" TextWrapping="Wrap" FontSize="12" Margin="0,0,0,4" /></DataTemplate></ItemsControl.ItemTemplate>
-                                    </ItemsControl>
-                                    <TextBlock Text="HOW TO IMPROVE" Style="{StaticResource PanelHeading}" Margin="0,6,0,4" />
-                                    <ItemsControl ItemsSource="{Binding EvalImprovements}">
-                                        <ItemsControl.ItemTemplate><DataTemplate><TextBlock Text="{Binding}" TextWrapping="Wrap" FontSize="12" Margin="0,0,0,6" /></DataTemplate></ItemsControl.ItemTemplate>
-                                    </ItemsControl>
-                                    <TextBlock Text="LINE COMMENTS" Style="{StaticResource PanelHeading}" Margin="0,6,0,4" />
-                                    <ItemsControl ItemsSource="{Binding EvalLineComments}">
-                                        <ItemsControl.ItemTemplate><DataTemplate><TextBlock Text="{Binding}" TextWrapping="Wrap" FontSize="12" Margin="0,0,0,4" /></DataTemplate></ItemsControl.ItemTemplate>
-                                    </ItemsControl>
-                                </StackPanel>
-                            </ScrollViewer>
-                        </Border>
-                        <avalon:TextEditor Grid.Column="2" Style="{StaticResource ReadOnlyCode}" Document="{Binding EvalCode}" SyntaxHighlighting="{Binding EvalHighlighting}"
-                                           AutomationProperties.AutomationId="EvalCode" />
-                    </Grid>
-                </Grid>
-            </Grid>
+            <!-- ── Review and Return Work (§13.8, FR-T-31–33) ── -->
+            <v:ReviewPanel DataContext="{Binding Review}" Visibility="{Binding DataContext.IsReviewTab, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={StaticResource BoolToVisibility}}" />
+
             <!-- ── Playback (FR-T-20) ── -->
             <DockPanel Visibility="{Binding IsPlaybackTab, Converter={StaticResource BoolToVisibility}}">
                 <Grid DockPanel.Dock="Top" Margin="0,0,0,8">

@@ -20,11 +20,15 @@ public sealed class LabEvents
     public event Action<int>? TimerChanged;                         // labSessionId: paused, resumed, extended or time up
     public event Action<int, int>? LockdownChanged;                 // labSessionId, sessionStudentId (§9)
     public event Action<int>? SessionEnded;                         // labSessionId (HASA Mentor evaluates after it, §13.7.3)
+    public event Action<int>? ClarificationRequested;               // teacherId (FR-T-35)
+    public event Action<int>? WorkReturned;                         // labSessionId (§13.8)
 
     internal void RaiseRegistrationPending(int teacherId, int userId) => RegistrationPending?.Invoke(teacherId, userId);
     internal void RaiseStudentJoined(int labSessionId, SeatInfo seat) => StudentJoined?.Invoke(labSessionId, seat);
     internal void RaiseStudentDisconnected(int labSessionId, int sessionStudentId) => StudentDisconnected?.Invoke(labSessionId, sessionStudentId);
     internal void RaiseActiveProblemChanged(int labSessionId, int sessionStudentId, int? problemId) => ActiveProblemChanged?.Invoke(labSessionId, sessionStudentId, problemId);
+    internal void RaiseClarificationRequested(int teacherId) => ClarificationRequested?.Invoke(teacherId);
+    internal void RaiseWorkReturned(int labSessionId) => WorkReturned?.Invoke(labSessionId);
     internal void RaiseSubmissionJudged(Judging.JudgedInfo info) => SubmissionJudged?.Invoke(info);
     internal void RaiseCodeUpdated(int labSessionId, int sessionStudentId) => CodeUpdated?.Invoke(labSessionId, sessionStudentId);
     internal void RaiseRunMirrored(int labSessionId, int sessionStudentId) => RunMirrored?.Invoke(labSessionId, sessionStudentId);

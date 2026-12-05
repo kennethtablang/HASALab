@@ -1,5 +1,6 @@
 using HasaLab.Hub.Accounts;
 using HasaLab.Hub.Security;
+using HasaLab.Hub.Teaching;
 using HasaLab.Protocol;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
@@ -28,7 +29,26 @@ public static class AuthEndpoints
                     return new { changed = true };
                 }))
             .RequireAuthorization();
+
+        // My Work (§15.4, FR-S-18–20): the signed-in student's returned work only.
+        var work = app.MapGroup("/api/mywork").RequireAuthorization();
+        work.MapGet("", (HttpContext http, ReviewService reviews, CancellationToken ct) =>
+            Run(() => reviews.MyWorkAsync(StudentUserId(http), ct)));
+        work.MapGet("/{submissionId:long}", (long submissionId, HttpContext http, ReviewService reviews, CancellationToken ct) =>
+            Run(() => reviews.MyWorkDetailAsync(StudentUserId(http), submissionId, ct)));
+        work.MapPost("/{submissionId:long}/clarify", (long submissionId, ClarifyRequest request, HttpContext http, ReviewService reviews, CancellationToken ct) =>
+            Run(() => reviews.ClarifyAsync(StudentUserId(http), submissionId, request.Message ?? "", ct)));
         return app;
+    }
+
+    /// <summary>A student with a usable token (not one that must change its password first).</summary>
+    private static int StudentUserId(HttpContext http)
+    {
+        if (http.User.FindFirst(HasaClaims.MustChangePassword) is not null)
+            throw new AccountException(ErrorCodes.InvalidRequest, "Change your password first.", 403);
+        if (http.User.FindFirst(HasaClaims.Role)?.Value != nameof(Core.Enums.UserRole.Student))
+            throw new AccountException(ErrorCodes.NotFound, "My Work is for students.", 403);
+        return http.User.GetUserId();
     }
 
     private static async Task<IResult> Run<T>(Func<Task<T>> action)

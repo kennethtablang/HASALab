@@ -28,5 +28,6 @@
     <Compile Include="..\HasaLab.Student\Views\MarkdownView.cs" Link="Shared\MarkdownView.cs" />
     <Compile Include="..\HasaLab.Student\Views\PasswordBoxBinding.cs" Link="Shared\PasswordBoxBinding.cs" />
     <Compile Include="..\HasaLab.Student\Editor\EditorHighlighting.cs" Link="Shared\EditorHighlighting.cs" />
+    <Compile Include="..\HasaLab.Student\Editor\CodeMarkers.cs" Link="Shared\CodeMarkers.cs" />
   </ItemGroup>
 </Project>

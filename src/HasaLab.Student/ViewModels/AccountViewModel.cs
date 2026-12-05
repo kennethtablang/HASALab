@@ -77,6 +77,8 @@ public sealed partial class AccountViewModel : ObservableObject
         _hub.FinalSubmitted += (receipts, error) => Post(() => FinalSubmitted?.Invoke(receipts, error));
         _hub.VerdictReady += report => Post(() => VerdictReady?.Invoke(report));
         _hub.SessionRejoined += result => Post(() => SessionRejoined?.Invoke(result));
+        _hub.WorkReturned += notice => Post(() => WorkReturned?.Invoke(notice));
+        _hub.ClarificationAnswered += id => Post(() => ClarificationAnswered?.Invoke(id));
     }
 
     // ── Events for the shell (always on the UI thread) ─────────────────────────────
@@ -112,6 +114,13 @@ public sealed partial class AccountViewModel : ObservableObject
     public Task ReportViolationAsync(HasaLab.Core.Enums.ViolationType type, string? details) => _hub.ReportViolationAsync(type, details);
     public event Action<VerdictReport>? VerdictReady;
     public event Action<JoinSessionResult>? SessionRejoined;
+
+    // My Work (§13.8, FR-S-18–20): Home mode, over HTTP.
+    public event Action<WorkReturnedNotice>? WorkReturned;
+    public event Action<long>? ClarificationAnswered;
+    public Task<IReadOnlyList<MyWorkActivity>> GetMyWorkAsync() => _hub.GetMyWorkAsync();
+    public Task<MyWorkDetail> GetMyWorkDetailAsync(long submissionId) => _hub.GetMyWorkDetailAsync(submissionId);
+    public Task<MyWorkClarification> ClarifyAsync(long submissionId, string message) => _hub.ClarifyAsync(submissionId, message);
 
     /// <summary>FR-S-09 (throws <see cref="HubClientException"/> with a message for the student).</summary>
     public Task<SubmitReceipt> SubmitAsync(SubmitRequest request) => _hub.SubmitAsync(request);

@@ -78,6 +78,12 @@ public interface ILabHubClient
 
     /// <summary>The official verdict of a submission (§13.1 step 7).</summary>
     Task VerdictReady(VerdictReport report);
+
+    /// <summary>§13.8: the teacher returned reviewed work (My Work, FR-S-18).</summary>
+    Task WorkReturned(WorkReturnedNotice notice);
+
+    /// <summary>FR-T-35: the teacher answered a clarification request about this submission.</summary>
+    Task ClarificationAnswered(long submissionId);
 }
 
 public enum BroadcastSeverity : byte { Info, Warning, Urgent }

@@ -1598,8 +1598,8 @@ Students can ask HASA Mentor **during practice** where their code goes wrong. Th
   - Any other error → **Failed** (with the reason).
   - Mode *Off* → nothing runs.
 - **Prompt** (`EvaluationPrompt`, version `eval-v1`): the §13.7.4 rules, the problem, language, rubric and the judge's result (verdict, tests passed); the code with line numbers; **nothing that identifies the student** (NFR-14). Output is constrained by a JSON schema (Ollama `format`, Claude structured output) and validated: criteria matched by name (case, spaces and "&"/"and" ignored), scores clamped to 0…max, a missing criterion scores 0, line numbers outside the code dropped, text lengths capped.
-- **Score:** quality points = the sum of criterion scores, 0 when no test passed and the rule is on (§13.7.2). Stored as a **draft**: students see nothing until the teacher reviews and returns it (Phase 11).
-- **Results → AI evaluation** (FR-T-30): progress (ready, in the queue, waiting for an AI, need you, failed), *✦ Evaluate with AI* and *Regenerate*; picking a student shows the rubric scores with justifications, summary, strengths, how to improve, line comments and the code. The tab refreshes as the queue works.
+- **Score:** quality points = the sum of criterion scores, 0 when no test passed and the rule is on (§13.7.2). Stored as a **draft**: students see nothing until the teacher reviews and returns it (§13.8.1).
+- **Results → AI evaluation** (FR-T-30; in v1.5 this tab became **Review**, §13.8.1): progress (ready, in the queue, waiting for an AI, need you, failed), *✦ Evaluate with AI* and *Regenerate*; picking a student shows the rubric scores with justifications, summary, strengths, how to improve, line comments and the code. The tab refreshes as the queue works.
 - **AI usage** (FR-T-36): evaluations by the local and the cloud AI, average time, waiting/deferred/needs-review/failed counts, cloud tokens, and the latest problem.
 
 ### 13.8 Review and Return Workflow
@@ -1634,6 +1634,24 @@ Submitted ─► Judged ─► AI Queued ─► AI Drafted ─► Teacher Review
 - Teacher's personal comment (highlighted)
 - Label: *"Feedback was AI-assisted and reviewed by your instructor."*
 - **Request clarification** button (FR-S-20)
+
+#### 13.8.1 Review and Return as built (v1.5)
+
+- **Results → Review** (FR-T-31–33, `ReviewService`), one tab per session, replacing v1.4's *AI evaluation* tab:
+  - **The queue** lists each student's **final** submission per problem (best score, latest among ties; fill-in problems included) with its state: *No AI draft*, *AI draft ready*, *AI working / waiting for an AI*, *Draft saved*, *Approved*, *Returned* (and *seen* once the student opened it), plus open questions. Filters: everything, to review, approved but not returned, returned, with a question. The header counts reviewed / returned and shows HASA Mentor's progress; it refreshes as the AI queue works.
+  - **The review screen:** the code (read-only, highlighted) with the line comments as gutter dots and tinted lines (hover for the text), the line-comment editor under it (lines, severity, text; *+ Comment at the cursor line*), and on the right the score, *Grade code quality with the rubric*, each criterion with the AI's score, the teacher's score box and the justification, summary, strengths, how to improve (title, line, explanation, example), the teacher's comment and the student's questions.
+  - **Where it starts:** the saved review if there is one; otherwise HASA Mentor's latest draft; otherwise (no AI, AI failed or not run) the rubric with **empty scores** and quality grading off, so the teacher can grade by hand (FR-T-33). A newer AI draft (*Regenerate*) replaces unreturned saved scores and says so; the teacher's comment is kept.
+  - **Score** (§13.7.2): *Final = score / points × points × W + quality / rubric max × points × (1 − W)*, W = the lab's correctness weight (stored per review). Without quality grading the final is the test score alone. Quality counts 0 when no test passed and the AI page's rule is on.
+  - **Save draft / ✓ Approve / ↩ Return.** Approving moves on to the next one to review; leaving an edited review saves it as a draft. Checks: the session has **ended**; with quality graded, every criterion needs a score from 0 to its maximum (2 decimals); summary and comment ≤ 2000 characters, ≤ 12 strengths and improvements, ≤ 60 line comments inside the code.
+  - **Return approved** returns everything approved. **Approve all and return** approves the rest as they stand (the AI draft, or the test score alone) and returns it all, but **skips work the AI is still on** (queued, running, waiting for an AI), so nothing goes back half-graded. Only final submissions can be returned. **Returned work can't be changed.**
+  - **Audit (FR-T-34):** HASA Mentor's rows (`AiEvaluation`, `AiCriterionScore`, `AiLineComment`) are never edited. The review keeps the AI's quality points (`AiQualityScore`), which evaluation it started from, and the teacher's final version (criteria, summary, strengths, improvements, line comments marked *teacher* or *AI*) as JSON.
+- **HASA Console → Inbox** (FR-T-35): students' questions, unanswered first, with the student, activity, problem and time; the nav button shows the unanswered count and updates when a question arrives. The answer (≤ 1000 characters) is pushed to the student at once.
+- **HASA Student → My Work** (FR-S-18–20), a top-bar button when signed in and **not in a session** (closed when a session starts, so earlier feedback can't be looked up in a graded session), with the number of unread items:
+  - Returned activities with their totals; each problem with its score and a **NEW** / **REPLY** badge until opened.
+  - The problem: the code with the teacher's and HASA Mentor's comments in the gutter (hover) and listed under it; the score (*Correctness (tests) 14 / 14 · Code quality 5 / 6*, or *Scored by the tests* without quality); the teacher's comment highlighted; the rubric with justifications; summary, strengths, how to improve with examples; the verdict and tests passed (hidden tests stay hidden); *"Feedback was AI-assisted and reviewed by your instructor."* when it started from an AI draft.
+  - **Request clarification:** one open question at a time, at most 5 per problem, ≤ 1000 characters; the answer appears under it.
+  - **Pushes:** `WorkReturned` and `ClarificationAnswered` show a *New feedback* / *Your instructor answered* banner with *Open My Work* (not while My Work is open, which refreshes instead).
+  - Opening a problem records `StudentViewedAt` (and `ReplyViewedAt` for an answer), so the teacher sees *seen*.
 
 ### 13.9 Fairness and academic integrity
 - The **same model, rubric, prompt version and temperature** are used for a whole activity batch, so students are graded consistently.
@@ -1997,16 +2015,19 @@ INSERT INTO Difficulty (DifficultyId, Name, ColorHex, DefaultPoints, DefaultTime
 **SubmissionReview** *(the "returned work" record)*
 | Column | Type | Notes |
 |---|---|---|
-| SubmissionId | `bigint` PK, FK | One review per graded submission |
+| SubmissionId | `bigint` PK, FK | One review per graded submission (the student's final per problem) |
 | ReviewedBy | `int` FK → Teacher | |
-| CorrectnessScore | `decimal(5,2)` | From the judge |
-| AiQualityScore | `decimal(5,2)` | Original AI proposal (audit) |
-| FinalQualityScore | `decimal(5,2)` | After teacher edits |
-| FinalScore | `decimal(5,2)` | Weighted total |
-| TeacherComment | `nvarchar(2000)` | |
+| AiEvaluationId | `bigint` FK, null | The AI draft the review started from; null when graded by hand |
+| RubricId | `int` FK, null | |
+| CorrectnessScore / MaxScore | `decimal(5,2)` | The judge's score and the problem's points |
+| CorrectnessWeight | `decimal(4,2)` | W at the time of review (default 0.70) |
+| AiQualityScore | `decimal(5,2)` | The AI's proposed rubric points (audit) |
+| FinalQualityScore / QualityMax | `decimal(5,2)` | The teacher's rubric points and the rubric's maximum; null when quality isn't graded |
+| FinalScore | `decimal(5,2)` | Weighted total (§13.7.2) |
+| FinalSummary / TeacherComment | `nvarchar(2000)` | |
+| FinalCriteriaJson, FinalStrengthsJson, FinalImprovementsJson, FinalLineCommentsJson | `nvarchar(max)` | The teacher's final feedback (camelCase JSON) |
 | Status | `tinyint` | Draft, Approved, Returned |
-| ReturnedAt | `datetime2` | |
-| StudentViewedAt | `datetime2` | |
+| UpdatedAt / ReturnedAt / StudentViewedAt | `datetime2` | |
 
 **ClarificationRequest**
 | Column | Type | Notes |
@@ -2014,7 +2035,7 @@ INSERT INTO Difficulty (DifficultyId, Name, ColorHex, DefaultPoints, DefaultTime
 | ClarificationRequestId | `int` PK | |
 | SubmissionId | `bigint` FK | |
 | StudentMessage / TeacherReply | `nvarchar(1000)` | |
-| CreatedAt / RepliedAt | `datetime2` | |
+| CreatedAt / RepliedAt / ReplyViewedAt | `datetime2` | ReplyViewedAt: the student opened the answer |
 
 **AppSetting**
 | Column | Type | Notes |
@@ -2121,6 +2142,8 @@ Accounts and My Work use plain HTTP, because they're needed in **Home mode**, be
 
 **Additional Hub → Student push:** `WorkReturned(ActivityId, ProblemCount)` shows a "New feedback available" toast in Home mode.
 
+*As built (v1.5):* the `/api/mywork` routes need a student token (not one that must change its password); another student's work and work not yet returned both answer 404. `GET /api/mywork` returns `MyWorkActivity { labSessionId, activityTitle, sectionCode, sessionDate, total, max, problems[] }`, each problem with `isNew` / `hasNewReply`; `GET /api/mywork/{id}` returns `MyWorkDetail` (code with fill-in answers filled in, correctness / quality / final scores, criteria, summary, strengths, improvements, line comments, teacher comment, `aiAssisted`, the `VerdictReport`, clarifications, `canAskClarification`); `POST …/clarify` takes `{ message }`. The pushes are `WorkReturned(WorkReturnedNotice { labSessionId, activityTitle, problemCount })` and `ClarificationAnswered(submissionId)`.
+
 ### 15.5 As built (v0.5)
 - **Contracts** are C# types in `HasaLab.Protocol`: `ILabHubServer` / `ILabHubClient` (strongly typed `Hub<ILabHubClient>`), the REST records (`RegisterRequest`, `LoginResponse`, `ApiError`, …) and `HubDiscovery`. Enums travel as strings.
 - **Problems sent to students** use a separate `StudentProblem` type that has **no field** for hidden tests or reference solutions. It is projected straight from the database, so the hidden data isn't even loaded.
@@ -2140,7 +2163,7 @@ Accounts and My Work use plain HTTP, because they're needed in **Home mode**, be
 - **Joining** replaces the practice list with the activity's problems in activity order (numbered 1, 2, 3…), with a session bar and countdown. Progress and autosaved code for a session live in `%LOCALAPPDATA%\HasaLab\sessions\{LabSessionId}`, apart from practice.
 - **During a session:** ✦ Find my mistakes is disabled (§13.7.6), updates can't be installed (§18.3), Sign out is disabled, teacher broadcasts appear as a banner (blue/amber/red by severity), and *LockScreen* covers the window and disables it. *SessionEnded* returns to practice with the teacher's summary; the student stays signed in.
 - **Submit (v0.5):** in a session, ⬆ Submit sends the code in the selected language. The action bar shows *Judging… (2 ahead of you)*, then the verdict and score in colour. The **Submissions** tab (sessions only) shows the verdict, *n of m tests passed · score / points*, one chip per test (samples open to input / your output / expected / error output; hidden tests explain that their data stays secret), the history of submissions and *Best x / y · n submissions*. In a session a **Run** only marks a problem *Attempted*; an **Accepted** submission marks it *Solved*. On joining again the Hub's standings restore the badges and best score, and verdicts judged while the PC was away are fetched. A problem reopens in the language of its most recently saved draft.
-- **Lockdown** (FR-S-03): §9.5. **Not yet:** My Work (Phase 11). Auto-submit at time-up (FR-S-14) and `ForceSubmit` are in §15.8. The token is never written to disk, and Home mode signs out after 5 minutes without keyboard or mouse input.
+- **Lockdown** (FR-S-03): §9.5. **My Work** (v1.5): §13.8.1. Auto-submit at time-up (FR-S-14) and `ForceSubmit` are in §15.8. The token is never written to disk, and Home mode signs out after 5 minutes without keyboard or mouse input.
 - **JWT signing key:** 256 random bits in AppSetting `Hub.JwtSigningKey`, DPAPI-encrypted for the Windows account running the Hub.
 
 ### 15.7 HASA Console as built (v0.7)
@@ -2171,7 +2194,7 @@ Accounts and My Work use plain HTTP, because they're needed in **Home mode**, be
     - **Who can edit:** the bundled problem bank and other teachers' problems are read-only; *Duplicate* makes an editable copy (tests, harnesses and reference solutions included). Once students have submitted to a problem, its tests, limits, comparison and harnesses are fixed and it can't be deleted, because scores depend on them; the title, statement, starter code and reference solutions can still change. A problem used in an activity can't be deleted either; it can be unpublished.
     - **`.hasa` packages** (FR-T-08): *Export .hasa…* saves one problem as a zip in the same layout as a `content/problems/` folder (`problem.json`, `statement.md`, `tests/NN.in|.out`, `<language>/starter|harness|solution.*`). *Import .hasa…* adds it as a draft owned by the importing teacher; its topic code must exist in this lab's curriculum. A package includes the hidden tests and reference solutions, so it's for teachers only. Reading is defensive (`HasaArchive`): only the layout's files are extracted, paths can't leave the package, and entries (2000) and unpacked size (64 MB) are capped, even if the zip's headers lie.
   - *Results* (FR-T-19, 23): a gradebook for each session. It shows the best score per problem, attempts, language and total, and lists absent students. CSV export is UTF-8 with a BOM so Excel reads names correctly. A cell that starts with `=`, `+`, `-` or `@` gets a leading `'` to prevent formula injection.
-  - *Results as built in v1.3* (`AnalyticsService`), in four tabs (v1.4 adds a fifth, **AI evaluation**, §13.7.7):
+  - *Results as built in v1.3* (`AnalyticsService`), in four tabs (v1.4 added a fifth, **AI evaluation**, which v1.5 turned into **Review**, §13.8.1):
     - **Gradebook** as above.
     - **Problems** (FR-T-21): per problem, solved by how many of those who joined (with a bar), how many submitted, average attempts per student who submitted, median minutes from the session start to the first Accepted, the most common verdict other than Accepted (with its count), and per language Accepted / submissions.
     - **Similarity check** (FR-T-22): every pair of students' latest Accepted programs for a problem, in the same language, compared with `CodeSimilarity`: tokens with comments, whitespace, names (`ID`), strings (`STR`) and numbers (`NUM`) normalised, string prefixes and C/C++/C# preprocessor lines dropped, 5-token fingerprints winnowed over 4, similarity = shared fingerprints / the smaller program's, after removing the starter code's fingerprints. Programs with fewer than 12 fingerprints are too short to judge, and fill-in answers aren't compared. Pairs at or above the threshold (70–95%, default 85%) are listed, most alike first, the earlier submission first; picking one shows both programs side by side. The tab says a flag is a reason to look, not proof.
@@ -2185,6 +2208,7 @@ Accounts and My Work use plain HTTP, because they're needed in **Home mode**, be
   - Excel export (Phase 9);
   - a screen for teacher invites.
   - *AI* (v1.4, §13.7.7): AI settings, the Rubric Builder and AI usage.
+  - *Inbox* (v1.5, §13.8.1): students' questions about returned work.
 
 ### 15.8 Live monitoring as built (v0.9)
 - **Live code (FR-T-12).** In a session HASA Student sends the code on screen 1.5 s after the student stops typing, and at once when another problem or language is opened (`CodeChanged`: problem, language, code; not compressed, as lab code is small and the Hub accepts messages up to 512 KB). Every local Run is mirrored (`RunCompleted`: summary, passed/total samples, the first failing case's output, clipped to 4000 characters). HASA Hub keeps both in memory per seat (`LiveSessionState`), accepts only problems of the session's activity, and never sends them to anyone but the teacher. A `CodeSnapshot` row is stored at most every 30 s per problem and language when the code changed, for playback later (FR-T-20).
@@ -2332,7 +2356,7 @@ An **update feed** is a folder holding `manifest.json`, its publisher signature 
 | **8. Privacy Shield** ✅ | Shield triggers, hold-to-reveal, teacher reveal. *Done (§10.4):* the code leaves the window (empty editor document, panes collapsed) behind an animated blurred backdrop, On Accepted / On Submit / On Successful Run, idle and F12 shields with a 1-second hold to reveal, kept across restarts, teacher reveal, "Eyes on the teacher 👀" | WPF visual tree, animations |
 | **9. Analytics** ✅ | Gradebook, problem stats, similarity check, Excel export. *Done (§15.7 Results):* per-session gradebook and CSV, problem statistics, token-based similarity check with side-by-side view, code playback, Excel workbook export | SQL views, aggregation, LiveCharts |
 | **10. HASA Mentor (AI)** ✅ | Rubric builder, `ICodeMentor` providers (free local Ollama first, optional Claude), router, persistent queue, structured output + validation. *Done (§13.7.7):* AI settings without keys, Rubric Builder and per-problem rubrics, a persistent evaluation queue (after the session by default) with deferral, retry and manual-review states, schema-constrained output with validation, the AI evaluation tab in Results, AI usage; practice hints (Find my mistakes) done earlier | REST/JSON APIs, prompt engineering, resilient background processing |
-| **11. Review and Return Work** | Review queue, score overrides and audit, Return Work, My Work + annotated code view, clarification inbox | Workflow/state machines, editor adornments, UX for feedback |
+| **11. Review and Return Work** ✅ | Review queue, score overrides and audit, Return Work, My Work + annotated code view, clarification inbox. *Done (§13.8.1):* the Review tab in Results (AI draft or hand grading, rubric overrides, line comments, approve, return one / approved / all, AI rows kept for the audit), the Console Inbox, HASA Student's My Work with the annotated code, score breakdown and clarifications, live pushes for returned work and answers | Workflow/state machines, editor adornments, UX for feedback |
 | **12. Packaging** *(in progress)* | Offline installers, silent deploy, code signing, lab-wide update push. *Done (§18.4):* self-contained release build, setup scripts for student and teacher PCs (silent, `LABSECRET=`/`HUBIP=`), HASA Guard service install, firewall rules, uninstall, signing when a certificate is given, Guard check script, lockdown trial and pilot checklists, 40-student test. *Left:* .exe/.msi installer, the certificate, lab-wide update push | WiX/Inno Setup, deployment |
 | **13. Pilot** | One-section pilot in the comlab; collect feedback, including on AI feedback quality | User acceptance testing |
 
@@ -2361,4 +2385,4 @@ Decisions to settle before or during development:
 
 ---
 
-*Document version 1.4 (draft): HASA Mentor AI evaluation as built (§13.7.7): AI settings, rubrics, the evaluation queue and the AI evaluation tab. v1.3 added results analytics: problem statistics, similarity check, code playback and Excel export (§15.7). v1.2 added release packages and installers (§18.4). v1.1 added the Privacy Shield as built (§10.4), and HASA Guard keeping its data in its admin-only install folder (§9.5). v1.0 added HASA Guard lockdown as built (§9.5): the service and pipe, journaled policies, the process watchdog, kiosk window and keyboard hook, offline unlock codes and Emergency Release All. v0.9 added live monitoring (§15.8): seat map, live code view, Focus Wall, per-student controls, session timer with pause and extend, collecting code at time-up and on ending, external-paste violations. v0.8 added fill-in-the-blank problems end to end (§6.2). v0.7 added problem and test-case editing, draft → publish validation and `.hasa` packages in HASA Console (§15.7). v0.6 added HASA Console, the teacher app, with setup, sections, activities, the problem bank, live sessions and results. v0.5 added official judging and Submit (§15.5, §15.6). v0.4 added free-forever AI as the default (§13.7.3, AI-FREE, NFR-16), practice hints "Find my mistakes" (FR-S-22/23, §13.7.6), the ⓘ Info panel and self-updater (FR-S-24, §18.3), the practice problem bank in HASA Student (FR-S-25). v0.3 added the built-in compiler system (§4.1) and the start-coding guide (§12.9). v0.2 added accounts, hybrid connectivity, HASA Mentor AI evaluation, the Return Work workflow and the .NET 10 project setup · HASA Lab System Specification*
+*Document version 1.5 (draft): Review and Return Work as built (§13.8.1): the Review tab, the Console Inbox and HASA Student's My Work. v1.4 added HASA Mentor AI evaluation as built (§13.7.7): AI settings, rubrics, the evaluation queue and the AI evaluation tab. v1.3 added results analytics: problem statistics, similarity check, code playback and Excel export (§15.7). v1.2 added release packages and installers (§18.4). v1.1 added the Privacy Shield as built (§10.4), and HASA Guard keeping its data in its admin-only install folder (§9.5). v1.0 added HASA Guard lockdown as built (§9.5): the service and pipe, journaled policies, the process watchdog, kiosk window and keyboard hook, offline unlock codes and Emergency Release All. v0.9 added live monitoring (§15.8): seat map, live code view, Focus Wall, per-student controls, session timer with pause and extend, collecting code at time-up and on ending, external-paste violations. v0.8 added fill-in-the-blank problems end to end (§6.2). v0.7 added problem and test-case editing, draft → publish validation and `.hasa` packages in HASA Console (§15.7). v0.6 added HASA Console, the teacher app, with setup, sections, activities, the problem bank, live sessions and results. v0.5 added official judging and Submit (§15.5, §15.6). v0.4 added free-forever AI as the default (§13.7.3, AI-FREE, NFR-16), practice hints "Find my mistakes" (FR-S-22/23, §13.7.6), the ⓘ Info panel and self-updater (FR-S-24, §18.3), the practice problem bank in HASA Student (FR-S-25). v0.3 added the built-in compiler system (§4.1) and the start-coding guide (§12.9). v0.2 added accounts, hybrid connectivity, HASA Mentor AI evaluation, the Return Work workflow and the .NET 10 project setup · HASA Lab System Specification*

@@ -328,7 +328,7 @@ public sealed class SubmissionService(
     /// The student's view of a judged submission. Samples show their input, expected and actual output; hidden tests
     /// show only pass/fail and time (FR-S-09). <paramref name="liveResult"/> adds the samples' error output, which isn't stored.
     /// </summary>
-    private static async Task<VerdictReport?> LoadReportAsync(HasaLabDbContext db, long submissionId, JudgeResult? liveResult, CancellationToken ct)
+    internal static async Task<VerdictReport?> LoadReportAsync(HasaLabDbContext db, long submissionId, JudgeResult? liveResult, CancellationToken ct)
     {
         var s = await db.Submissions.AsNoTracking().Where(x => x.SubmissionId == submissionId)
             .Select(x => new

@@ -162,6 +162,17 @@
                     <Button x:Name="MaximizeButton" Style="{StaticResource CaptionButton}" Content="&#xE922;" ToolTip="Maximize" Click="MaximizeRestore_Click" />
                     <Button Style="{StaticResource CloseCaptionButton}" Content="&#xE8BB;" ToolTip="Close" Click="Close_Click" />
                 </StackPanel>
+                <!-- My Work (FR-S-18): returned work, with a count of new feedback. Home mode only. -->
+                <Button DockPanel.Dock="Right" Style="{StaticResource TopBarTextButton}" Margin="0,0,4,0" VerticalAlignment="Center"
+                        Command="{Binding MyWork.OpenCommand}" AutomationProperties.AutomationId="MyWorkButton" ToolTip="Work your instructor returned"
+                        Visibility="{Binding MyWork.IsAvailable, Converter={StaticResource BoolToVisibility}}">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="&#xE8F1;" FontFamily="Segoe MDL2 Assets" FontSize="12" VerticalAlignment="Center" Margin="0,1,8,0" />
+                        <TextBlock Text="{Binding MyWork.ButtonLabel}" VerticalAlignment="Center" />
+                        <Ellipse Width="8" Height="8" Fill="#F59E0B" Margin="6,0,0,0" VerticalAlignment="Center"
+                                 Visibility="{Binding MyWork.HasUnread, Converter={StaticResource BoolToVisibility}}" />
+                    </StackPanel>
+                </Button>
                 <!-- Account and HASA Hub connection (FR-S-21). Opens the account panel. -->
                 <Button x:Name="AccountButton" DockPanel.Dock="Right" Style="{StaticResource TopBarTextButton}" Margin="0,0,6,0"
                         VerticalAlignment="Center" Command="{Binding Account.ToggleCommand}"
@@ -544,6 +555,20 @@
                     <Button DockPanel.Dock="Right" Content="OK" Style="{StaticResource GhostButton}" Command="{Binding DismissBroadcastCommand}" />
                     <TextBlock VerticalAlignment="Center" TextWrapping="Wrap">
                         <Run Text="&#xE789;" FontFamily="Segoe MDL2 Assets" /><Run Text="  Your instructor: " FontWeight="SemiBold" /><Run Text="{Binding BroadcastMessage, Mode=OneWay}" />
+                    </TextBlock>
+                </DockPanel>
+            </Border>
+            <!-- New feedback (§15.4 WorkReturned) -->
+            <Border Background="{DynamicResource InfoPanel}" BorderBrush="{DynamicResource InfoBorder}" BorderThickness="0,0,0,1" Padding="16,6"
+                    Visibility="{Binding MyWork.Toast, Converter={StaticResource NullToVisibility}}" AutomationProperties.AutomationId="FeedbackBanner">
+                <DockPanel>
+                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                        <Button Content="Open My Work" Style="{StaticResource PrimaryButton}" Padding="12,4" Margin="6,0" Command="{Binding MyWork.OpenCommand}"
+                                Visibility="{Binding MyWork.IsAvailable, Converter={StaticResource BoolToVisibility}}" AutomationProperties.AutomationId="OpenMyWorkButton" />
+                        <Button Content="Later" Style="{StaticResource GhostButton}" Command="{Binding MyWork.DismissToastCommand}" Foreground="{DynamicResource InfoText}" />
+                    </StackPanel>
+                    <TextBlock VerticalAlignment="Center" Foreground="{DynamicResource InfoText}" TextWrapping="Wrap">
+                        <Run Text="&#xE8F1;" FontFamily="Segoe MDL2 Assets" /><Run Text="  " /><Run Text="{Binding MyWork.Toast, Mode=OneWay}" />
                     </TextBlock>
                 </DockPanel>
             </Border>
@@ -1312,6 +1337,215 @@
                     </ListBox>
                 </DockPanel>
             </Border>
+        </Grid>
+
+
+        <!-- ── My Work (FR-S-18–20): returned work, over the workspace ───────── -->
+        <Grid Grid.Row="2" Panel.ZIndex="40" Background="{DynamicResource Canvas}" DataContext="{Binding MyWork}"
+              Visibility="{Binding IsOpen, Converter={StaticResource BoolToVisibility}}" AutomationProperties.AutomationId="MyWorkPanel">
+            <Grid Margin="16,12,16,16">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="300" />
+                    <ColumnDefinition Width="12" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="12" />
+                    <ColumnDefinition Width="400" />
+                </Grid.ColumnDefinitions>
+
+                <!-- Returned activities -->
+                <Border Style="{StaticResource Pane}" Padding="10">
+                    <DockPanel>
+                        <DockPanel DockPanel.Dock="Top" Margin="4,0,0,8">
+                            <Button DockPanel.Dock="Right" Content="Close" Style="{StaticResource GhostButton}" Command="{Binding CloseCommand}"
+                                    AutomationProperties.AutomationId="CloseMyWorkButton" />
+                            <Button DockPanel.Dock="Right" Content="&#xE72C;" FontFamily="Segoe MDL2 Assets" Style="{StaticResource GhostButton}" ToolTip="Refresh"
+                                    Command="{Binding RefreshCommand}" />
+                            <TextBlock Text="My Work" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center" />
+                        </DockPanel>
+                        <TextBlock DockPanel.Dock="Top" Text="{Binding Error}" Foreground="{DynamicResource ErrorText}" TextWrapping="Wrap" Margin="4,0,4,8"
+                                   Visibility="{Binding Error, Converter={StaticResource NullToVisibility}}" />
+                        <TextBlock DockPanel.Dock="Top" Text="{Binding EmptyText}" Foreground="{DynamicResource InkSoft}" TextWrapping="Wrap" Margin="4,0"
+                                   Visibility="{Binding IsEmpty, Converter={StaticResource BoolToVisibility}}" />
+                        <ScrollViewer VerticalScrollBarVisibility="Auto">
+                            <ItemsControl ItemsSource="{Binding Groups}" AutomationProperties.AutomationId="MyWorkGroups">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate DataType="{x:Type vm:MyWorkGroup}">
+                                        <StackPanel Margin="0,0,0,12">
+                                            <TextBlock Text="{Binding Title}" FontWeight="SemiBold" Margin="4,0" TextTrimming="CharacterEllipsis" />
+                                            <TextBlock Text="{Binding Details}" FontSize="12" Foreground="{DynamicResource InkFaint}" Margin="4,0,4,4" />
+                                            <ListBox ItemsSource="{Binding Items}" BorderThickness="0" Background="Transparent"
+                                                     SelectedItem="{Binding DataContext.Selected, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                                     ScrollViewer.HorizontalScrollBarVisibility="Disabled" PreviewMouseWheel="ForwardMouseWheel"
+                                                     AutomationProperties.AutomationId="MyWorkItems">
+                                                <ListBox.ItemContainerStyle>
+                                                    <Style TargetType="ListBoxItem">
+                                                        <Setter Property="Foreground" Value="{DynamicResource Ink}" />
+                                                        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                                                        <Setter Property="Cursor" Value="Hand" />
+                                                        <Setter Property="Template">
+                                                            <Setter.Value>
+                                                                <ControlTemplate TargetType="ListBoxItem">
+                                                                    <Border x:Name="Bd" CornerRadius="6" Padding="8,6" Margin="0,1" Background="Transparent">
+                                                                        <ContentPresenter />
+                                                                    </Border>
+                                                                    <ControlTemplate.Triggers>
+                                                                        <Trigger Property="IsMouseOver" Value="True">
+                                                                            <Setter TargetName="Bd" Property="Background" Value="{DynamicResource ChipHover}" />
+                                                                        </Trigger>
+                                                                        <Trigger Property="IsSelected" Value="True">
+                                                                            <Setter TargetName="Bd" Property="Background" Value="{DynamicResource ChipSelected}" />
+                                                                        </Trigger>
+                                                                    </ControlTemplate.Triggers>
+                                                                </ControlTemplate>
+                                                            </Setter.Value>
+                                                        </Setter>
+                                                    </Style>
+                                                </ListBox.ItemContainerStyle>
+                                                <ListBox.ItemTemplate>
+                                                    <DataTemplate DataType="{x:Type vm:MyWorkItem}">
+                                                        <DockPanel>
+                                                            <TextBlock DockPanel.Dock="Right" Text="{Binding Score}" FontWeight="SemiBold" Margin="8,0,0,0" />
+                                                            <Border DockPanel.Dock="Right" Background="{DynamicResource Brand}" CornerRadius="4" Padding="5,0" Margin="6,0,0,0"
+                                                                    VerticalAlignment="Center" Visibility="{Binding IsUnread, Converter={StaticResource BoolToVisibility}}">
+                                                                <TextBlock Text="{Binding Badge}" Foreground="White" FontSize="10" FontWeight="Bold" />
+                                                            </Border>
+                                                            <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis" />
+                                                        </DockPanel>
+                                                    </DataTemplate>
+                                                </ListBox.ItemTemplate>
+                                            </ListBox>
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </ScrollViewer>
+                    </DockPanel>
+                </Border>
+
+                <!-- The code, with the comments in the gutter (hover for the text) -->
+                <DockPanel Grid.Column="2" Visibility="{Binding HasDetail, Converter={StaticResource BoolToVisibility}}">
+                    <StackPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+                        <TextBlock Text="{Binding Header}" FontSize="15" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" AutomationProperties.AutomationId="MyWorkHeader" />
+                        <TextBlock Text="{Binding TestsText}" Foreground="{DynamicResource InkSoft}" FontSize="12" />
+                    </StackPanel>
+                    <Border DockPanel.Dock="Bottom" Style="{StaticResource Pane}" Padding="12,8" Margin="0,8,0,0"
+                            Visibility="{Binding HasComments, Converter={StaticResource BoolToVisibility}}">
+                        <ScrollViewer MaxHeight="150" VerticalScrollBarVisibility="Auto">
+                            <ItemsControl ItemsSource="{Binding Comments}" AutomationProperties.AutomationId="MyWorkComments">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate DataType="{x:Type vm:MyWorkLine}">
+                                        <DockPanel Margin="0,2">
+                                            <TextBlock DockPanel.Dock="Left" Text="{Binding Icon}" Width="22" />
+                                            <TextBlock Text="{Binding Text}" TextWrapping="Wrap" FontSize="12" />
+                                        </DockPanel>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </ScrollViewer>
+                    </Border>
+                    <avalon:TextEditor x:Name="MyWorkCode" IsReadOnly="True" Document="{Binding Code}" SyntaxHighlighting="{Binding Highlighting}"
+                                       ShowLineNumbers="True" FontFamily="{StaticResource CodeFont}" FontSize="14"
+                                       LineNumbersForeground="{DynamicResource EditorLineNumbers}"
+                                       Background="{DynamicResource EditorBackground}" Foreground="{DynamicResource EditorForeground}"
+                                       BorderBrush="{DynamicResource Line}" BorderThickness="1" Padding="4,6,0,0"
+                                       HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto" AutomationProperties.AutomationId="MyWorkCode" />
+                </DockPanel>
+
+                <!-- Score and feedback -->
+                <Border Grid.Column="4" Style="{StaticResource Pane}" Padding="16,12" Visibility="{Binding HasDetail, Converter={StaticResource BoolToVisibility}}">
+                    <ScrollViewer VerticalScrollBarVisibility="Auto">
+                        <StackPanel>
+                            <TextBlock Text="SCORE" Style="{StaticResource SectionLabel}" Margin="0,0,0,2" />
+                            <TextBlock Text="{Binding Total}" FontSize="26" FontWeight="Bold" AutomationProperties.AutomationId="MyWorkTotal" />
+                            <TextBlock Text="{Binding Breakdown}" Foreground="{DynamicResource InkSoft}" TextWrapping="Wrap" AutomationProperties.AutomationId="MyWorkBreakdown" />
+
+                            <Border Background="{DynamicResource InfoPanel}" BorderBrush="{DynamicResource InfoBorder}" BorderThickness="1" CornerRadius="6" Padding="10,8" Margin="0,12,0,0"
+                                    Visibility="{Binding TeacherComment, Converter={StaticResource NullToVisibility}}">
+                                <StackPanel>
+                                    <TextBlock Text="From your instructor" FontWeight="SemiBold" Foreground="{DynamicResource InfoText}" />
+                                    <TextBlock Text="{Binding TeacherComment}" TextWrapping="Wrap" Foreground="{DynamicResource InfoText}" Margin="0,4,0,0"
+                                               AutomationProperties.AutomationId="MyWorkTeacherComment" />
+                                </StackPanel>
+                            </Border>
+
+                            <StackPanel Visibility="{Binding HasCriteria, Converter={StaticResource BoolToVisibility}}">
+                                <TextBlock Text="CODE QUALITY" Style="{StaticResource SectionLabel}" />
+                                <ItemsControl ItemsSource="{Binding Criteria}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <StackPanel Margin="0,0,0,8">
+                                                <DockPanel>
+                                                    <TextBlock DockPanel.Dock="Right" FontWeight="SemiBold"><Run Text="{Binding Score, Mode=OneWay, StringFormat=0.##}" /><Run Text=" / " /><Run Text="{Binding Max, Mode=OneWay}" /></TextBlock>
+                                                    <TextBlock Text="{Binding Name}" FontWeight="SemiBold" />
+                                                </DockPanel>
+                                                <TextBlock Text="{Binding Justification}" FontSize="12" Foreground="{DynamicResource InkSoft}" TextWrapping="Wrap" />
+                                            </StackPanel>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </StackPanel>
+
+                            <TextBlock Text="SUMMARY" Style="{StaticResource SectionLabel}" Visibility="{Binding Summary, Converter={StaticResource NullToVisibility}}" />
+                            <TextBlock Text="{Binding Summary}" TextWrapping="Wrap" Visibility="{Binding Summary, Converter={StaticResource NullToVisibility}}" />
+
+                            <StackPanel Visibility="{Binding HasStrengths, Converter={StaticResource BoolToVisibility}}">
+                                <TextBlock Text="STRENGTHS" Style="{StaticResource SectionLabel}" />
+                                <ItemsControl ItemsSource="{Binding Strengths}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate DataType="{x:Type vm:MyWorkLine}">
+                                            <DockPanel Margin="0,0,0,4">
+                                                <TextBlock DockPanel.Dock="Left" Text="{Binding Icon}" Width="22" />
+                                                <TextBlock Text="{Binding Text}" TextWrapping="Wrap" />
+                                            </DockPanel>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </StackPanel>
+
+                            <StackPanel Visibility="{Binding HasImprovements, Converter={StaticResource BoolToVisibility}}">
+                                <TextBlock Text="🔧 HOW TO IMPROVE" Style="{StaticResource SectionLabel}" />
+                                <ItemsControl ItemsSource="{Binding Improvements}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <StackPanel Margin="0,0,0,10">
+                                                <TextBlock FontWeight="SemiBold" TextWrapping="Wrap"><Run Text="{Binding Title, Mode=OneWay}" /><Run Text="{Binding Line, Mode=OneWay, StringFormat=' (line {0})'}" Foreground="{DynamicResource InkFaint}" FontWeight="Normal" /></TextBlock>
+                                                <TextBlock Text="{Binding Explanation}" TextWrapping="Wrap" FontSize="12" Foreground="{DynamicResource InkSoft}" />
+                                                <TextBox Style="{StaticResource CodeBlock}" Text="{Binding Example, Mode=OneWay}" FontSize="12" Margin="0,4,0,0"
+                                                         Visibility="{Binding Example, Converter={StaticResource NullToVisibility}}" />
+                                            </StackPanel>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </StackPanel>
+
+                            <TextBlock Text="{Binding AiLabel}" FontSize="11" FontStyle="Italic" Foreground="{DynamicResource InkFaint}" TextWrapping="Wrap" Margin="0,10,0,0"
+                                       Visibility="{Binding AiLabel, Converter={StaticResource NullToVisibility}}" AutomationProperties.AutomationId="MyWorkAiLabel" />
+
+                            <!-- FR-S-20 -->
+                            <TextBlock Text="QUESTIONS" Style="{StaticResource SectionLabel}" />
+                            <ItemsControl ItemsSource="{Binding Clarifications}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <StackPanel Margin="0,0,0,8">
+                                            <TextBlock TextWrapping="Wrap"><Run Text="You: " FontWeight="SemiBold" /><Run Text="{Binding Message, Mode=OneWay}" /></TextBlock>
+                                            <TextBlock TextWrapping="Wrap" Margin="12,2,0,0" Foreground="{DynamicResource InfoText}"><Run Text="Instructor: " FontWeight="SemiBold" /><Run Text="{Binding Reply, Mode=OneWay, TargetNullValue='not answered yet'}" /></TextBlock>
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                            <StackPanel Visibility="{Binding CanAsk, Converter={StaticResource BoolToVisibility}}">
+                                <TextBox Style="{StaticResource InputBox}" Height="Auto" MinHeight="60" Padding="8,6" TextWrapping="Wrap" AcceptsReturn="True"
+                                         VerticalContentAlignment="Top" MaxLength="{Binding MaxQuestion}" Text="{Binding Question, UpdateSourceTrigger=PropertyChanged}"
+                                         AutomationProperties.AutomationId="QuestionBox" />
+                                <Button Content="Request clarification" Style="{StaticResource ButtonBase}" HorizontalAlignment="Left" Margin="0,6,0,0"
+                                        Command="{Binding AskCommand}" AutomationProperties.AutomationId="AskButton" />
+                            </StackPanel>
+                            <TextBlock Text="{Binding AskNote}" FontSize="12" Foreground="{DynamicResource InkSoft}" TextWrapping="Wrap" Margin="0,4,0,0"
+                                       Visibility="{Binding AskNote, Converter={StaticResource NullToVisibility}}" AutomationProperties.AutomationId="AskNote" />
+                        </StackPanel>
+                    </ScrollViewer>
+                </Border>
+            </Grid>
         </Grid>
 
         <!-- ── Offline unlock code (§9.3 fail-safe 3) ──────────────── -->

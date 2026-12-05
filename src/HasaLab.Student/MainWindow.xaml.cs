@@ -27,6 +27,13 @@ public partial class MainWindow : Window
         Editor.TextArea.LeftMargins.Insert(0, _markerMargin);
         CodeMarkerToolTips.Attach(Editor, _markerMargin);
 
+        // My Work (FR-S-19): the returned code shows the teacher's and HASA Mentor's comments the same way.
+        var myWorkRenderer = new CodeMarkerRenderer(MyWorkCode.TextArea.TextView);
+        MyWorkCode.TextArea.TextView.BackgroundRenderers.Add(myWorkRenderer);
+        var myWorkMargin = new CodeMarkerMargin();
+        MyWorkCode.TextArea.LeftMargins.Insert(0, myWorkMargin);
+        CodeMarkerToolTips.Attach(MyWorkCode, myWorkMargin);
+
         // Fill-in-the-blank problems (§6.2): locked template, highlighted blanks, Tab between blanks.
         _noReadOnlySections = Editor.TextArea.ReadOnlySectionProvider;
         _blankRenderer = new BlankRenderer(Editor.TextArea.TextView);
@@ -49,6 +56,8 @@ public partial class MainWindow : Window
             if (_shell?.Lockdown is { } lockdown)
                 lockdown.PropertyChanged += (_, p) => { if (p.PropertyName == nameof(LockdownViewModel.IsKiosk)) ApplyKiosk(lockdown.IsKiosk); };
             AttachWorkspace(_shell?.Workspace);
+            myWorkRenderer.Markers = _shell?.MyWork.Markers;
+            myWorkMargin.Markers = _shell?.MyWork.Markers;
         };
         StateChanged += (_, _) =>
         {
@@ -261,6 +270,15 @@ public partial class MainWindow : Window
     }
 
     /// <summary>Editor brushes that AvalonEdit exposes only as plain properties (no DynamicResource).</summary>
+    /// <summary>A list inside a scrolling list passes the mouse wheel up, so the outer list scrolls.</summary>
+    private void ForwardMouseWheel(object sender, MouseWheelEventArgs e)
+    {
+        if (e.Handled || sender is not UIElement element) return;
+        e.Handled = true;
+        var parent = VisualTreeHelper.GetParent(element) as UIElement;
+        parent?.RaiseEvent(new MouseWheelEventArgs(e.MouseDevice, e.Timestamp, e.Delta) { RoutedEvent = MouseWheelEvent, Source = sender });
+    }
+
     private void ApplyEditorTheme()
     {
         var textView = Editor.TextArea.TextView;

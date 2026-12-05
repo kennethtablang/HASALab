@@ -357,7 +357,13 @@ internal sealed class SubmissionReviewConfiguration : IEntityTypeConfiguration<S
         b.Property(r => r.FinalQualityScore).HasPrecision(5, 2);
         b.Property(r => r.FinalScore).HasPrecision(5, 2);
         b.Property(r => r.TeacherComment).HasMaxLength(2000);
+        b.Property(r => r.MaxScore).HasPrecision(5, 2);
+        b.Property(r => r.QualityMax).HasPrecision(5, 2);
+        b.Property(r => r.CorrectnessWeight).HasPrecision(4, 2).HasDefaultValue(0.70m);
+        b.Property(r => r.FinalSummary).HasMaxLength(2000);
         b.HasIndex(r => r.Status);
+        b.HasOne(r => r.Evaluation).WithMany().HasForeignKey(r => r.AiEvaluationId);
+        b.HasOne<Rubric>().WithMany().HasForeignKey(r => r.RubricId);
         b.HasOne(r => r.Submission).WithOne().HasForeignKey<SubmissionReview>(r => r.SubmissionId);
         b.HasOne(r => r.Reviewer).WithMany().HasForeignKey(r => r.ReviewedBy);
     }
