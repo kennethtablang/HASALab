@@ -16,6 +16,8 @@
     <ProjectReference Include="..\HasaLab.Core\HasaLab.Core.csproj" />
     <ProjectReference Include="..\HasaLab.Protocol\HasaLab.Protocol.csproj" />
     <ProjectReference Include="..\HasaLab.Data\HasaLab.Data.csproj" />
+    <!-- §13.7: rubric evaluation with the free local AI (or the optional cloud AI) -->
+    <ProjectReference Include="..\HasaLab.Mentor\HasaLab.Mentor.csproj" />
     <!-- Official judging on the teacher PC (spec 12.4: the Hub references Judge) -->
     <ProjectReference Include="..\HasaLab.Judge\HasaLab.Judge.csproj" />
   </ItemGroup>

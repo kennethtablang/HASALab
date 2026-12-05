@@ -8,7 +8,7 @@ namespace HasaLab.Teacher.ViewModels;
 
 public enum ShellScreen { Setup, SignIn, Main }
 
-public enum ConsolePage { Session, Sections, Activities, Problems, Results }
+public enum ConsolePage { Session, Sections, Activities, Problems, Results, Ai }
 
 /// <summary>HASA Console's window: first-run setup → sign-in → the pages, with the embedded Hub running underneath.</summary>
 public sealed partial class ShellViewModel : ObservableObject
@@ -52,6 +52,7 @@ public sealed partial class ShellViewModel : ObservableObject
     public ActivitiesPageViewModel? ActivitiesPage { get; private set; }
     public ProblemsPageViewModel? ProblemsPage { get; private set; }
     public ResultsPageViewModel? ResultsPage { get; private set; }
+    public AiPageViewModel? AiPage { get; private set; }
 
     public PageViewModel? CurrentPage => Page switch
     {
@@ -60,6 +61,7 @@ public sealed partial class ShellViewModel : ObservableObject
         ConsolePage.Activities => ActivitiesPage,
         ConsolePage.Problems => ProblemsPage,
         ConsolePage.Results => ResultsPage,
+        ConsolePage.Ai => AiPage,
         _ => null,
     };
 
@@ -92,6 +94,7 @@ public sealed partial class ShellViewModel : ObservableObject
             PickPackageToSave = name => PickPackageToSave?.Invoke(name),
         };
         ResultsPage = new ResultsPageViewModel(_host, teacher, Theme) { PickSaveFile = name => PickSaveFile?.Invoke(name) };
+        AiPage = new AiPageViewModel(_host, teacher);
         SessionPage.ShowPinRequested += (title, code, subtitle) => ShowBigCode?.Invoke(title, code, subtitle);
         SectionsPage.ShowCodeRequested += (title, code, subtitle) => ShowBigCode?.Invoke(title, code, subtitle);
         SessionPage.SessionEnded += () => _ = ResultsPage.LoadAsync();
@@ -115,6 +118,8 @@ public sealed partial class ShellViewModel : ObservableObject
             case ConsolePage.Session when SessionPage is { IsLive: false }: await SessionPage.LoadAsync(); break;
             case ConsolePage.Sections when SectionsPage is not null: await SectionsPage.LoadAsync(); break;
             case ConsolePage.Results when ResultsPage is not null: await ResultsPage.LoadAsync(); break;
+            case ConsolePage.Ai when AiPage is not null: await AiPage.LoadAsync(); break;
+            case ConsolePage.Activities when ActivitiesPage is not null: await ActivitiesPage.LoadRubricsAsync(); break;
         }
     }
 

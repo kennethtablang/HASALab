@@ -21,6 +21,7 @@
         <DataTemplate DataType="{x:Type vm:ActivitiesPageViewModel}"><v:ActivitiesView /></DataTemplate>
         <DataTemplate DataType="{x:Type vm:ProblemsPageViewModel}"><v:ProblemsView /></DataTemplate>
         <DataTemplate DataType="{x:Type vm:ResultsPageViewModel}"><v:ResultsView /></DataTemplate>
+        <DataTemplate DataType="{x:Type vm:AiPageViewModel}"><v:AiView /></DataTemplate>
     </Window.Resources>
 
     <Grid x:Name="RootGrid">
@@ -52,6 +53,9 @@
                         <Button Style="{StaticResource NavButton}" Content="Results" AutomationProperties.AutomationId="NavResults"
                                 Tag="{Binding Page, Converter={StaticResource Equals}, ConverterParameter=Results}"
                                 Command="{Binding NavigateCommand}" CommandParameter="{x:Static vm:ConsolePage.Results}" />
+                        <Button Style="{StaticResource NavButton}" Content="AI" AutomationProperties.AutomationId="NavAi"
+                                Tag="{Binding Page, Converter={StaticResource Equals}, ConverterParameter=Ai}"
+                                Command="{Binding NavigateCommand}" CommandParameter="{x:Static vm:ConsolePage.Ai}" />
                     </StackPanel>
                 </StackPanel>
 

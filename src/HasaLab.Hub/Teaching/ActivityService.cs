@@ -13,7 +13,8 @@ public sealed record ActivitySummary(int ActivityId, string Title, int? Duration
     DateTime CreatedAt, int SessionCount);
 
 /// <param name="Languages">Allowed languages; empty = every language the problem offers.</param>
-public sealed record ActivityProblemDraft(int ProblemId, decimal Points, IReadOnlyList<LanguageId> Languages);
+/// <param name="RubricId">FR-T-28: the rubric HASA Mentor evaluates it with; null = the module's default rubric.</param>
+public sealed record ActivityProblemDraft(int ProblemId, decimal Points, IReadOnlyList<LanguageId> Languages, int? RubricId = null);
 
 /// <summary>An activity as edited in the builder (FR-T-07). <see cref="ActivityId"/> null = new.</summary>
 public sealed record ActivityDraft(
@@ -57,7 +58,7 @@ public sealed class ActivityService(HasaLabDbContext db, TimeProvider clock)
         var used = await db.LabSessions.AnyAsync(s => s.ActivityId == activityId, ct);
         return new ActivityDraft(activity.ActivityId, activity.Title, activity.DurationMinutes, activity.AllowExternalPaste,
             activity.AllowAutoComplete, activity.ShieldTrigger,
-            activity.Problems.OrderBy(p => p.SortOrder).Select(p => new ActivityProblemDraft(p.ProblemId, p.Points, LanguagesOf(p.AllowedLanguagesMask))).ToList())
+            activity.Problems.OrderBy(p => p.SortOrder).Select(p => new ActivityProblemDraft(p.ProblemId, p.Points, LanguagesOf(p.AllowedLanguagesMask), p.RubricId)).ToList())
         {
             ProblemsLocked = used,
         };
@@ -92,10 +93,13 @@ public sealed class ActivityService(HasaLabDbContext db, TimeProvider clock)
         activity.AllowAutoComplete = draft.AllowAutoComplete;
         activity.ShieldTrigger = draft.ShieldTrigger;
 
+        await CheckRubricsAsync(teacherId, draft.Problems, ct);
         if (locked)
         {
             if (!SameProblems(activity.Problems, draft.Problems))
                 throw Invalid("This activity was already used in a session, so its problems and points can't change. Duplicate it to make a changed copy.");
+            // The rubric isn't part of the gradebook, so it can still change (later evaluations use the new one).
+            foreach (var (row, d) in activity.Problems.OrderBy(p => p.SortOrder).Zip(draft.Problems)) row.RubricId = d.RubricId;
         }
         else
         {
@@ -155,12 +159,22 @@ public sealed class ActivityService(HasaLabDbContext db, TimeProvider clock)
                 ProblemId = draft.ProblemId,
                 Points = decimal.Round(draft.Points, 2),
                 SortOrder = ++order,
+                RubricId = draft.RubricId,
                 // Every offered language allowed = mask 0 (the default: new languages added to the problem later are allowed too).
                 AllowedLanguagesMask = draft.Languages.Count == 0 || draft.Languages.Distinct().Count() == problem.Languages.Count
                     ? (byte)0
                     : ActivityProblem.MaskOf([.. draft.Languages]),
             });
         }
+    }
+
+    /// <summary>Only built-in rubrics and the teacher's own can be chosen.</summary>
+    private async Task CheckRubricsAsync(int teacherId, IReadOnlyList<ActivityProblemDraft> problems, CancellationToken ct)
+    {
+        var ids = problems.Where(p => p.RubricId is not null).Select(p => p.RubricId!.Value).Distinct().ToList();
+        if (ids.Count == 0) return;
+        var usable = await db.Rubrics.CountAsync(r => ids.Contains(r.RubricId) && (r.IsDefault || r.CreatedBy == teacherId), ct);
+        if (usable != ids.Count) throw Invalid("One of the chosen rubrics isn't available. Pick another under AI › Rubrics.");
     }
 
     /// <summary>The draft has the same problems, order, points and languages as the saved activity.</summary>

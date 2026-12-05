@@ -26,6 +26,10 @@ public sealed partial class ActivityProblemRow(ProblemSummary problem) : Observa
     [ObservableProperty] public partial int Number { get; set; }
     [ObservableProperty] public partial string Points { get; set; } = problem.DefaultPoints.ToString("0.##", CultureInfo.InvariantCulture);
     public ObservableCollection<LanguageToggle> Languages { get; } = new(problem.Languages.Select(l => new LanguageToggle(l)));
+
+    /// <summary>FR-T-28: the rubric HASA Mentor uses for this problem (null value = the module's default).</summary>
+    [ObservableProperty] public partial Choice<int?>? Rubric { get; set; }
+    public IReadOnlyList<Choice<int?>> RubricChoices { get; set; } = [];
 }
 
 /// <summary>The activity builder (FR-T-07): title, time limit, policies, problems with points and allowed languages.</summary>
@@ -72,10 +76,26 @@ public sealed partial class ActivitiesPageViewModel(ConsoleHost host, TeacherCon
         if (value is not null && value.ActivityId != EditingId) _ = OpenAsync(value.ActivityId);
     }
 
+    /// <summary>"Module default" plus the built-in and the teacher's own rubrics.</summary>
+    public IReadOnlyList<Choice<int?>> RubricChoices { get; private set; } = [new(null, "Rubric: module default")];
+
+    public async Task LoadRubricsAsync()
+    {
+        var list = await host.RunAsync<RubricService, IReadOnlyList<RubricSummary>>(r => r.ListAsync(teacher.TeacherId));
+        RubricChoices = [new(null, "Rubric: module default"), .. list.Select(r => new Choice<int?>(r.RubricId, $"Rubric: {r.Name} ({r.MaxPoints} pts)"))];
+        foreach (var row in Problems)
+        {
+            var current = row.Rubric?.Value;
+            row.RubricChoices = RubricChoices;
+            row.Rubric = RubricChoices.FirstOrDefault(c => c.Value == current) ?? RubricChoices[0];
+        }
+    }
+
     public async Task LoadAsync(int? select = null)
     {
         await RunAsync(async () =>
         {
+            await LoadRubricsAsync();
             if (_bank.Count == 0) _bank = await host.RunAsync<ProblemCatalog, List<ProblemSummary>>(c => c.ListAsync());
             var list = await host.RunAsync<ActivityService, List<ActivitySummary>>(a => a.ListAsync(teacher.TeacherId));
             Activities.Clear();
@@ -113,6 +133,8 @@ public sealed partial class ActivitiesPageViewModel(ConsoleHost host, TeacherCon
         {
             if (_bank.FirstOrDefault(b => b.ProblemId == p.ProblemId) is not { } summary) continue;
             var row = new ActivityProblemRow(summary) { Points = p.Points.ToString("0.##", CultureInfo.InvariantCulture) };
+            row.RubricChoices = RubricChoices;
+            row.Rubric = RubricChoices.FirstOrDefault(c => c.Value == p.RubricId) ?? RubricChoices[0];
             foreach (var toggle in row.Languages) toggle.IsOn = p.Languages.Contains(toggle.Id);
             AddRow(row);
         }
@@ -198,7 +220,7 @@ public sealed partial class ActivitiesPageViewModel(ConsoleHost host, TeacherCon
                 return;
             }
             var on = row.Languages.Where(l => l.IsOn).Select(l => l.Id).ToList();
-            problems.Add(new ActivityProblemDraft(row.Problem.ProblemId, points, on.Count == row.Languages.Count ? [] : on));
+            problems.Add(new ActivityProblemDraft(row.Problem.ProblemId, points, on.Count == row.Languages.Count ? [] : on, row.Rubric?.Value));
         }
 
         var draft = new ActivityDraft(EditingId, Title, minutes, AllowExternalPaste, AllowAutoComplete, _shield, problems);
@@ -246,6 +268,11 @@ public sealed partial class ActivitiesPageViewModel(ConsoleHost host, TeacherCon
 
     private void AddRow(ActivityProblemRow row)
     {
+        if (row.RubricChoices.Count == 0)
+        {
+            row.RubricChoices = RubricChoices;
+            row.Rubric ??= RubricChoices[0];
+        }
         row.PropertyChanged += (_, _) => OnPropertyChanged(nameof(TotalText));
         Problems.Add(row);
     }

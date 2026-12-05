@@ -236,6 +236,8 @@ public class TeachingTests(HubFixture hub) : IAsyncLifetime
                 (await db.ProblemLanguages.SingleAsync(l => l.ProblemId == hello && l.LanguageId == LanguageId.Python)).ReferenceSolution!);
             await SubmitAndWaitAsync(ana, new SubmitRequest(hello, LanguageId.Python, "print('nope')\n"));
             await SubmitAndWaitAsync(ana, new SubmitRequest(hello, LanguageId.Python, reference));
+            // The student gets VerdictReady just before the event is raised: wait for the event too.
+            for (var i = 0; i < 50 && judged.Count < 2; i++) await Task.Delay(100, ct);
             lock (judged) Assert.Equal([Verdict.WrongAnswer, Verdict.Accepted], judged.Select(j => j.Verdict));
 
             var monitor = await Use<MonitorService, SessionMonitorSnapshot>(m => m.SnapshotAsync(teacher.TeacherId, session.LabSessionId));

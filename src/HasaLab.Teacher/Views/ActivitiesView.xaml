@@ -129,6 +129,9 @@
                                             <StackPanel Margin="0,0,12,0">
                                                 <TextBlock Text="{Binding Label}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
                                                 <TextBlock Text="{Binding Details}" FontSize="12" Foreground="{DynamicResource InkFaint}" TextTrimming="CharacterEllipsis" />
+                                                <ComboBox ItemsSource="{Binding RubricChoices}" SelectedItem="{Binding Rubric}" Margin="0,6,0,0" MaxWidth="320" HorizontalAlignment="Left"
+                                                          ToolTip="The rubric HASA Mentor scores code quality with (AI page › Rubrics). Can be changed even after a session."
+                                                          AutomationProperties.AutomationId="RubricPicker" />
                                                 <ItemsControl ItemsSource="{Binding Languages}" Margin="0,6,0,0"
                                                               IsEnabled="{Binding DataContext.CanEditProblems, RelativeSource={RelativeSource AncestorType=UserControl}}">
                                                     <ItemsControl.ItemsPanel>

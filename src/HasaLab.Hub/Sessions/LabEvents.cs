@@ -19,6 +19,7 @@ public sealed class LabEvents
     public event Action<ViolationInfo>? ViolationRaised;            // FR-T-15
     public event Action<int>? TimerChanged;                         // labSessionId: paused, resumed, extended or time up
     public event Action<int, int>? LockdownChanged;                 // labSessionId, sessionStudentId (§9)
+    public event Action<int>? SessionEnded;                         // labSessionId (HASA Mentor evaluates after it, §13.7.3)
 
     internal void RaiseRegistrationPending(int teacherId, int userId) => RegistrationPending?.Invoke(teacherId, userId);
     internal void RaiseStudentJoined(int labSessionId, SeatInfo seat) => StudentJoined?.Invoke(labSessionId, seat);
@@ -30,6 +31,7 @@ public sealed class LabEvents
     internal void RaiseViolation(ViolationInfo info) => ViolationRaised?.Invoke(info);
     internal void RaiseTimerChanged(int labSessionId) => TimerChanged?.Invoke(labSessionId);
     internal void RaiseLockdownChanged(int labSessionId, int sessionStudentId) => LockdownChanged?.Invoke(labSessionId, sessionStudentId);
+    internal void RaiseSessionEnded(int labSessionId) => SessionEnded?.Invoke(labSessionId);
 }
 
 /// <summary>A policy violation reported by a student PC (FR-T-15).</summary>

@@ -33,6 +33,12 @@ $consolePkg = Join-Path $release 'HASA-Console-Setup'
 $studentFiles = Join-Path $studentPkg 'files'
 $consoleFiles = Join-Path $consolePkg 'files'
 
+# Which source this is: a release must come from a commit, not from files being edited.
+$commit = (git -C $root rev-parse --short HEAD 2>$null)
+$dirty = @(git -C $root status --porcelain 2>$null).Count -gt 0
+if (-not $commit) { $commit = 'unknown' }
+if ($dirty) { Write-Warning "Uncommitted changes in $root`: this build can't be traced to commit $commit. Commit first for a real release." }
+
 if (Test-Path $release) { Remove-Item -LiteralPath $release -Recurse -Force }
 New-Item -ItemType Directory -Force $studentFiles, $consoleFiles | Out-Null
 
@@ -89,7 +95,8 @@ Copy-Item (Join-Path $root 'installer\student\*') $studentPkg -Recurse -Force
 Copy-Item (Join-Path $root 'installer\console\*') $consolePkg -Recurse -Force
 foreach ($pkg in $studentPkg, $consolePkg) {
     Set-Content -LiteralPath (Join-Path $pkg 'VERSION.txt') -Encoding ascii -Value @(
-        "HASA Lab $Version", "Built $(Get-Date -Format 'yyyy-MM-dd HH:mm')", "Signed: $signed", "Compilers included: $(-not $NoToolchains)")
+        "HASA Lab $Version", "Built $(Get-Date -Format 'yyyy-MM-dd HH:mm')", "Commit: $commit$(if ($dirty) { ' (plus uncommitted changes)' })",
+        "Signed: $signed", "Compilers included: $(-not $NoToolchains)")
 }
 
 if (-not $NoZip) {

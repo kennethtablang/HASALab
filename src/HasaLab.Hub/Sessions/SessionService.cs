@@ -61,6 +61,7 @@ public sealed class SessionService(HasaLabDbContext db, IHubContext<LabHub, ILab
         await group.ForceSubmit(EndingReason);
         await group.SessionEnded(summary);
         live.EndSession(labSessionId);
+        events.RaiseSessionEnded(labSessionId);
     }
 
     /// <summary>
