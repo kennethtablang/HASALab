@@ -23,10 +23,260 @@ public sealed record GradeCellView(string Score, string Attempts, bool Solved, b
 
 public sealed record GradeRowView(string StudentNumber, string Name, bool Joined, IReadOnlyList<GradeCellView> Cells, string Total);
 
-/// <summary>FR-T-19, FR-T-23: per-session gradebook (best score counts) and CSV export.</summary>
-public sealed partial class ResultsPageViewModel(ConsoleHost host, TeacherContext teacher) : PageViewModel
+/// <summary>FR-T-21: one problem's line in the Problems tab.</summary>
+public sealed record ProblemStatView(string Code, string Title, string Solved, string Attempted, string AverageAttempts, string CommonVerdict,
+    string MedianTime, string Languages, double SolveRate);
+
+/// <summary>FR-T-22: one flagged pair in the Similarity tab.</summary>
+public sealed record SimilarPairView(SimilarPair Pair, string Problem, string Language, string Percent, string First, string Second, string Times);
+
+/// <summary>A student to play back (FR-T-20).</summary>
+public sealed record PlaybackStudent(int SessionStudentId, string Label)
+{
+    public override string ToString() => Label;   // the app's ComboBox shows the selected item's text
+}
+
+/// <summary>A problem in the student's timeline.</summary>
+public sealed record PlaybackProblem(int ProblemId, string Label, IReadOnlyList<TimelineEvent> Events)
+{
+    public override string ToString() => Label;
+}
+
+/// <summary>
+/// Spec 8.3: per-session gradebook (FR-T-19), problem statistics (FR-T-21), the similarity check (FR-T-22), code playback
+/// (FR-T-20), and export to CSV or Excel (FR-T-23).
+/// </summary>
+public sealed partial class ResultsPageViewModel(ConsoleHost host, TeacherContext teacher, ThemeService theme) : PageViewModel
 {
     private Gradebook? _book;
+    private IReadOnlyList<ProblemStats> _stats = [];
+    private int _sessionId;
+
+    /// <summary>0 Gradebook, 1 Problems, 2 Similarity, 3 Playback.</summary>
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(IsGradebookTab), nameof(IsProblemsTab), nameof(IsSimilarityTab), nameof(IsPlaybackTab))]
+    public partial int Tab { get; set; }
+
+    public bool IsGradebookTab => Tab == 0;
+    public bool IsProblemsTab => Tab == 1;
+    public bool IsSimilarityTab => Tab == 2;
+    public bool IsPlaybackTab => Tab == 3;
+
+    [RelayCommand]
+    private async Task ShowTabAsync(string? index)
+    {
+        Tab = int.TryParse(index, out var t) ? t : 0;
+        if (Tab == 2 && !_similarityLoaded) await CheckSimilarityAsync();
+        if (Tab == 3 && PlaybackStudents.Count == 0) await LoadPlaybackStudentsAsync();
+    }
+
+    // ── Problems (FR-T-21) ───────────────────────────────────────────────────────────────
+
+    public ObservableCollection<ProblemStatView> ProblemStats { get; } = [];
+
+    private void ShowStats(IReadOnlyList<ProblemStats> stats)
+    {
+        _stats = stats;
+        ProblemStats.Clear();
+        foreach (var s in stats)
+            ProblemStats.Add(new ProblemStatView(s.Code, s.Title,
+                $"{s.Solved} of {s.Joined} ({s.SolveRate:0%})",
+                $"{s.Attempted} submitted",
+                s.Attempted == 0 ? "—" : s.AverageAttempts.ToString("0.#"),
+                s.MostCommonVerdict is { } v ? $"{VerdictText.Of(v)} ({s.Verdicts[v]})" : "—",
+                s.MedianMinutesToSolve is { } m ? $"{m:0} min" : "—",
+                s.Languages.Count == 0 ? "—" : string.Join("  ·  ", s.Languages.Select(l => $"{LanguageInfo.Get(l.Language).Name} {l.Accepted}/{l.Submissions} ({l.SuccessRate:0%})")),
+                s.SolveRate));
+    }
+
+    // ── Similarity (FR-T-22) ──────────────────────────────────────────────────────────────
+
+    private bool _similarityLoaded;
+
+    public IReadOnlyList<Choice<double>> Thresholds { get; } =
+        [new(0.70, "70% or more"), new(0.80, "80% or more"), new(0.85, "85% or more"), new(0.90, "90% or more"), new(0.95, "95% or more")];
+
+    [ObservableProperty] public partial Choice<double>? Threshold { get; set; }
+    [ObservableProperty] public partial string SimilarityNote { get; set; } = "";
+    public ObservableCollection<SimilarPairView> SimilarPairs { get; } = [];
+
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(HasComparison))] public partial SimilarPairView? SelectedPair { get; set; }
+    public bool HasComparison => SelectedPair is not null;
+    public ICSharpCode.AvalonEdit.Document.TextDocument FirstCode { get; } = new();
+    public ICSharpCode.AvalonEdit.Document.TextDocument SecondCode { get; } = new();
+    [ObservableProperty] public partial ICSharpCode.AvalonEdit.Highlighting.IHighlightingDefinition? CompareHighlighting { get; set; }
+
+    partial void OnThresholdChanged(Choice<double>? value)
+    {
+        if (value is not null && _sessionId != 0 && _similarityLoaded) _ = CheckSimilarityAsync();
+    }
+
+    [RelayCommand]
+    private async Task CheckSimilarityAsync()
+    {
+        if (_sessionId == 0) return;
+        var threshold = (Threshold ??= Thresholds[2]).Value;
+        SimilarityReport? report = null;
+        if (!await RunAsync(async () => report = await host.RunAsync<AnalyticsService, SimilarityReport>(a => a.SimilarityAsync(teacher.TeacherId, _sessionId, threshold)), busy: false))
+            return;
+        _similarityLoaded = true;
+        SelectedPair = null;
+        SimilarPairs.Clear();
+        foreach (var p in report!.Pairs)
+            SimilarPairs.Add(new SimilarPairView(p, p.ProblemCode, LanguageInfo.Get(p.Language).Name, $"{p.Similarity:0%}",
+                $"{p.First.Name} ({p.First.StudentNumber})", $"{p.Second.Name} ({p.Second.StudentNumber})",
+                $"{Local(p.First.SubmittedAt):h:mm tt} → {Local(p.Second.SubmittedAt):h:mm tt}"));
+        SimilarityNote = report.Pairs.Count == 0
+            ? $"No pairs of Accepted programs are {threshold:0%} alike or more. {report.Compared} compared" + (report.TooShort > 0 ? $"; {report.TooShort} too short to judge." : ".")
+            : $"{report.Pairs.Count} pair{(report.Pairs.Count == 1 ? "" : "s")} {threshold:0%} alike or more, out of {report.Compared} Accepted programs" +
+              (report.TooShort > 0 ? $" ({report.TooShort} too short to judge)" : "") + ". A flag is a reason to look, not proof: the earlier one is listed first.";
+    }
+
+    partial void OnSelectedPairChanged(SimilarPairView? value)
+    {
+        if (value is null) return;
+        _ = RunAsync(async () =>
+        {
+            var p = value.Pair;
+            CompareHighlighting = HasaLab.Student.Editor.EditorHighlighting.For(LanguageInfo.Get(p.Language), theme.IsDark);
+            FirstCode.Text = await host.RunAsync<AnalyticsService, string>(a => a.SubmissionCodeAsync(teacher.TeacherId, _sessionId, p.First.SubmissionId));
+            SecondCode.Text = await host.RunAsync<AnalyticsService, string>(a => a.SubmissionCodeAsync(teacher.TeacherId, _sessionId, p.Second.SubmissionId));
+        }, busy: false);
+    }
+
+    // ── Playback (FR-T-20) ────────────────────────────────────────────────────────────────
+
+    public ObservableCollection<PlaybackStudent> PlaybackStudents { get; } = [];
+    public ObservableCollection<PlaybackProblem> PlaybackProblems { get; } = [];
+    public ICSharpCode.AvalonEdit.Document.TextDocument PlaybackCode { get; } = new();
+
+    [ObservableProperty] public partial PlaybackStudent? PlaybackStudentChoice { get; set; }
+    [ObservableProperty] public partial PlaybackProblem? PlaybackProblemChoice { get; set; }
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(PlaybackPosition))] public partial int PlaybackIndex { get; set; }
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(PlaybackPosition), nameof(HasPlayback))] public partial int PlaybackLast { get; set; } = -1;
+    [ObservableProperty] public partial string PlaybackLabel { get; set; } = "";
+    [ObservableProperty] public partial bool PlaybackIsSubmission { get; set; }
+    [ObservableProperty] public partial bool PlaybackPassed { get; set; }
+    [ObservableProperty] public partial ICSharpCode.AvalonEdit.Highlighting.IHighlightingDefinition? PlaybackHighlighting { get; set; }
+    [ObservableProperty] public partial string PlaybackNote { get; set; } = "";
+
+    public bool HasPlayback => PlaybackLast >= 0;
+    public string PlaybackPosition => PlaybackLast < 0 ? "" : $"{PlaybackIndex + 1} of {PlaybackLast + 1}";
+
+    private async Task LoadPlaybackStudentsAsync()
+    {
+        if (_sessionId == 0) return;
+        IReadOnlyList<(int SessionStudentId, string StudentNumber, string Name)> students = [];
+        if (!await RunAsync(async () => students = await host.RunAsync<AnalyticsService, IReadOnlyList<(int, string, string)>>(a => a.StudentsAsync(teacher.TeacherId, _sessionId)), busy: false))
+            return;
+        PlaybackStudents.Clear();
+        foreach (var s in students) PlaybackStudents.Add(new PlaybackStudent(s.SessionStudentId, $"{s.Name} ({s.StudentNumber})"));
+        PlaybackNote = PlaybackStudents.Count == 0 ? "Nobody joined this session." : "Pick a student and a problem, then step through their code over time.";
+    }
+
+    partial void OnPlaybackStudentChoiceChanged(PlaybackStudent? value)
+    {
+        PlaybackProblems.Clear();
+        ClearPlayback();
+        if (value is null) return;
+        _ = RunAsync(async () =>
+        {
+            var timeline = await host.RunAsync<AnalyticsService, StudentTimeline>(a => a.TimelineAsync(teacher.TeacherId, _sessionId, value.SessionStudentId));
+            foreach (var (problemId, events) in timeline.Problems)
+            {
+                var problem = _book?.Problems.FirstOrDefault(p => p.ProblemId == problemId);
+                var submissions = events.Count(e => e.IsSubmission);
+                PlaybackProblems.Add(new PlaybackProblem(problemId,
+                    $"{problem?.Code} {problem?.Title} · {events.Count - submissions} snapshots, {submissions} submissions".Trim(), events));
+            }
+            PlaybackProblemChoice = PlaybackProblems.FirstOrDefault();
+            PlaybackNote = PlaybackProblems.Count == 0 ? "No code was saved for this student (snapshots start once they type in a session)." : "";
+        }, busy: false);
+    }
+
+    partial void OnPlaybackProblemChoiceChanged(PlaybackProblem? value)
+    {
+        ClearPlayback();
+        if (value is null || value.Events.Count == 0) return;
+        PlaybackLast = value.Events.Count - 1;
+        PlaybackIndex = PlaybackLast;   // start at the end: the final state
+        ShowPlaybackEvent();
+    }
+
+    partial void OnPlaybackIndexChanged(int value) => ShowPlaybackEvent();
+
+    [RelayCommand]
+    private void PlaybackStep(string? direction)
+    {
+        if (PlaybackLast < 0) return;
+        PlaybackIndex = direction switch
+        {
+            "first" => 0,
+            "prev" => Math.Max(0, PlaybackIndex - 1),
+            "next" => Math.Min(PlaybackLast, PlaybackIndex + 1),
+            "last" => PlaybackLast,
+            "submission" => NextSubmission(),
+            _ => PlaybackIndex,
+        };
+    }
+
+    private int NextSubmission()
+    {
+        if (PlaybackProblemChoice is not { } problem) return PlaybackIndex;
+        for (var i = PlaybackIndex + 1; i <= PlaybackLast; i++) if (problem.Events[i].IsSubmission) return i;
+        return PlaybackIndex;
+    }
+
+    private void ShowPlaybackEvent()
+    {
+        if (PlaybackProblemChoice is not { } problem || PlaybackIndex < 0 || PlaybackIndex >= problem.Events.Count) return;
+        var e = problem.Events[PlaybackIndex];
+        PlaybackHighlighting = HasaLab.Student.Editor.EditorHighlighting.For(LanguageInfo.Get(e.Language), theme.IsDark);
+        PlaybackCode.Text = e.Code;
+        PlaybackIsSubmission = e.IsSubmission;
+        PlaybackPassed = e.Verdict == Verdict.Accepted;
+        var start = _book?.Session.StartedAt is { } s ? $" · {(e.At - s).TotalMinutes:0} min into the session" : "";
+        PlaybackLabel = e.IsSubmission
+            ? $"Submission · {VerdictText.Of(e.Verdict ?? Verdict.Pending)} · {e.Score:0.##} pts · {Local(e.At):h:mm:ss tt}{start} · {LanguageInfo.Get(e.Language).Name}"
+            : $"Snapshot · {Local(e.At):h:mm:ss tt}{start} · {LanguageInfo.Get(e.Language).Name}";
+    }
+
+    private void ClearPlayback()
+    {
+        PlaybackLast = -1;
+        PlaybackIndex = 0;
+        PlaybackCode.Text = "";
+        PlaybackLabel = "";
+    }
+
+    private static DateTime Local(DateTime utc) => DateTime.SpecifyKind(utc, DateTimeKind.Utc).ToLocalTime();
+
+    // ── Export (FR-T-23) ──────────────────────────────────────────────────────────────────
+
+    [RelayCommand]
+    private async Task ExportExcelAsync()
+    {
+        if (_book is null) return;
+        if (PickSaveFile?.Invoke(ExportName() + ".xlsx") is not { } path) return;
+        var book = _book;
+        var stats = _stats;
+        var ok = await RunAsync(async () =>
+        {
+            var similarity = await host.RunAsync<AnalyticsService, SimilarityReport>(a => a.SimilarityAsync(teacher.TeacherId, book.Session.LabSessionId, (Threshold ?? Thresholds[2]).Value));
+            await Task.Run(() =>
+            {
+                using var file = File.Create(path);
+                GradebookExcel.Write(book, stats, similarity, file);
+            });
+        });
+        if (ok) Notice = $"Saved {Path.GetFileName(path)} (gradebook, problems and similarity sheets).";
+    }
+
+    private string ExportName()
+    {
+        var name = $"{_book!.Session.ActivityTitle} {_book.Session.SectionCode} {(_book.Session.StartedAt ?? DateTime.UtcNow).ToLocalTime():yyyy-MM-dd}";
+        foreach (var bad in Path.GetInvalidFileNameChars()) name = name.Replace(bad, '-');
+        return name;
+    }
 
     /// <summary>Asks the window where to save (returns a path, or null).</summary>
     public Func<string, string?>? PickSaveFile { get; set; }
@@ -67,6 +317,19 @@ public sealed partial class ResultsPageViewModel(ConsoleHost host, TeacherContex
         if (!await RunAsync(async () => book = await host.RunAsync<GradebookService, Gradebook>(g => g.GetAsync(teacher.TeacherId, labSessionId)), busy: false))
             return;
         _book = book!;
+        _sessionId = labSessionId;
+        _similarityLoaded = false;
+        SimilarPairs.Clear();
+        SelectedPair = null;
+        SimilarityNote = "";
+        PlaybackStudents.Clear();
+        PlaybackProblems.Clear();
+        ClearPlayback();
+        IReadOnlyList<ProblemStats> stats = [];
+        if (await RunAsync(async () => stats = await host.RunAsync<AnalyticsService, IReadOnlyList<ProblemStats>>(a => a.ProblemStatsAsync(teacher.TeacherId, labSessionId)), busy: false))
+            ShowStats(stats);
+        if (Tab == 2) await CheckSimilarityAsync();
+        if (Tab == 3) await LoadPlaybackStudentsAsync();
         Columns.Clear();
         foreach (var p in book!.Problems) Columns.Add($"{p.Code} · {p.Points:0.##} pts");
         TotalHeader = $"Total / {book.MaxTotal:0.##}";
@@ -92,9 +355,7 @@ public sealed partial class ResultsPageViewModel(ConsoleHost host, TeacherContex
     private async Task ExportCsvAsync()
     {
         if (_book is null) return;
-        var name = $"{_book.Session.ActivityTitle} {_book.Session.SectionCode} {(_book.Session.StartedAt ?? DateTime.UtcNow).ToLocalTime():yyyy-MM-dd}";
-        foreach (var bad in Path.GetInvalidFileNameChars()) name = name.Replace(bad, '-');
-        if (PickSaveFile?.Invoke(name + ".csv") is not { } path) return;
+        if (PickSaveFile?.Invoke(ExportName() + ".csv") is not { } path) return;
         if (await RunAsync(() => File.WriteAllTextAsync(path, _book.ToCsv(), new UTF8Encoding(encoderShouldEmitUTF8Identifier: true))))   // BOM: Excel reads UTF-8 names
             Notice = $"Saved {Path.GetFileName(path)}.";
     }

@@ -4,7 +4,33 @@
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:vm="clr-namespace:HasaLab.Teacher.ViewModels"
+             xmlns:avalon="http://icsharpcode.net/sharpdevelop/avalonedit"
              mc:Ignorable="d" d:DataContext="{d:DesignInstance Type=vm:ResultsPageViewModel}">
+    <UserControl.Resources>
+        <Style x:Key="TabButton" TargetType="Button" BasedOn="{StaticResource GhostButton}">
+            <Setter Property="Margin" Value="0,0,6,0" />
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding Tag, RelativeSource={RelativeSource Self}}" Value="True">
+                    <Setter Property="Background" Value="{DynamicResource SurfaceSunken}" />
+                    <Setter Property="FontWeight" Value="SemiBold" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+        <Style x:Key="ReadOnlyCode" TargetType="avalon:TextEditor">
+            <Setter Property="IsReadOnly" Value="True" />
+            <Setter Property="FontFamily" Value="{StaticResource CodeFont}" />
+            <Setter Property="FontSize" Value="13" />
+            <Setter Property="ShowLineNumbers" Value="True" />
+            <Setter Property="LineNumbersForeground" Value="{DynamicResource EditorLineNumbers}" />
+            <Setter Property="Background" Value="{DynamicResource EditorBackground}" />
+            <Setter Property="Foreground" Value="{DynamicResource EditorForeground}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource Line}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="Padding" Value="4,6,0,0" />
+            <Setter Property="HorizontalScrollBarVisibility" Value="Auto" />
+            <Setter Property="VerticalScrollBarVisibility" Value="Auto" />
+        </Style>
+    </UserControl.Resources>
     <!-- Gradebook per session (FR-T-19) and export (FR-T-23) -->
     <Grid Margin="20,16">
         <Grid.ColumnDefinitions>
@@ -44,17 +70,27 @@
                     <TextBlock Text="{Binding Notice}" Foreground="{DynamicResource InfoText}" TextWrapping="Wrap" AutomationProperties.AutomationId="ResultsNotice" />
                 </Border>
                 <DockPanel Margin="0,0,0,12" Visibility="{Binding HasBook, Converter={StaticResource BoolToVisibility}}">
-                    <Button DockPanel.Dock="Right" Content="Export CSV…" Style="{StaticResource PrimaryButton}" VerticalAlignment="Top"
-                            Command="{Binding ExportCsvCommand}" AutomationProperties.AutomationId="ExportCsvButton" ToolTip="Opens in Excel" />
+                    <Button DockPanel.Dock="Right" Content="Export Excel…" Style="{StaticResource PrimaryButton}" VerticalAlignment="Top" Margin="8,0,0,0"
+                            Command="{Binding ExportExcelCommand}" AutomationProperties.AutomationId="ExportExcelButton"
+                            ToolTip="An Excel workbook: gradebook, problem statistics and the similarity check" />
+                    <Button DockPanel.Dock="Right" Content="Export CSV…" Style="{StaticResource ButtonBase}" VerticalAlignment="Top"
+                            Command="{Binding ExportCsvCommand}" AutomationProperties.AutomationId="ExportCsvButton" ToolTip="The gradebook as CSV (opens in Excel)" />
                     <StackPanel Margin="0,0,16,0">
                         <TextBlock Text="{Binding SelectedSession.Title}" Style="{StaticResource PageTitle}" TextTrimming="CharacterEllipsis" />
                         <TextBlock Text="{Binding Summary}" Style="{StaticResource Soft}" Margin="0,4,0,0" AutomationProperties.AutomationId="GradebookSummary" />
                     </StackPanel>
                 </DockPanel>
+                <StackPanel Orientation="Horizontal" Margin="0,0,0,10" Visibility="{Binding HasBook, Converter={StaticResource BoolToVisibility}}">
+                    <Button Content="Gradebook" Style="{StaticResource TabButton}" Tag="{Binding IsGradebookTab}" Command="{Binding ShowTabCommand}" CommandParameter="0" AutomationProperties.AutomationId="GradebookTab" />
+                    <Button Content="Problems" Style="{StaticResource TabButton}" Tag="{Binding IsProblemsTab}" Command="{Binding ShowTabCommand}" CommandParameter="1" AutomationProperties.AutomationId="ProblemsTab" />
+                    <Button Content="Similarity check" Style="{StaticResource TabButton}" Tag="{Binding IsSimilarityTab}" Command="{Binding ShowTabCommand}" CommandParameter="2" AutomationProperties.AutomationId="SimilarityTab" />
+                    <Button Content="Playback" Style="{StaticResource TabButton}" Tag="{Binding IsPlaybackTab}" Command="{Binding ShowTabCommand}" CommandParameter="3" AutomationProperties.AutomationId="PlaybackTab" />
+                </StackPanel>
             </StackPanel>
 
+            <Grid Visibility="{Binding HasBook, Converter={StaticResource BoolToVisibility}}">
             <!-- The grid: one row per student, one column per problem, best score counts -->
-            <Border Style="{StaticResource Card}" Padding="0" Visibility="{Binding HasBook, Converter={StaticResource BoolToVisibility}}">
+            <Border Style="{StaticResource Card}" Padding="0" Visibility="{Binding IsGradebookTab, Converter={StaticResource BoolToVisibility}}">
                 <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto">
                     <StackPanel Margin="14,10">
                         <!-- Header -->
@@ -117,6 +153,149 @@
                     </StackPanel>
                 </ScrollViewer>
             </Border>
+
+            <!-- ── Problems (FR-T-21) ── -->
+            <Border Style="{StaticResource Card}" Padding="14,10" Visibility="{Binding IsProblemsTab, Converter={StaticResource BoolToVisibility}}">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto">
+                    <ItemsControl ItemsSource="{Binding ProblemStats}" AutomationProperties.AutomationId="ProblemStatsList">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate DataType="{x:Type vm:ProblemStatView}">
+                                <Border BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1" Padding="0,10">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="260" />
+                                            <ColumnDefinition Width="*" />
+                                        </Grid.ColumnDefinitions>
+                                        <StackPanel>
+                                            <TextBlock FontWeight="SemiBold" TextTrimming="CharacterEllipsis"><Run Text="{Binding Code, Mode=OneWay}" /><Run Text=" " /><Run Text="{Binding Title, Mode=OneWay}" /></TextBlock>
+                                            <Grid Height="8" Margin="0,8,24,0">
+                                                <Border Background="{DynamicResource SurfaceSunken}" CornerRadius="4" />
+                                                <ProgressBar Value="{Binding SolveRate, Mode=OneWay}" Maximum="1" Height="8" Background="Transparent" BorderThickness="0"
+                                                             Foreground="{DynamicResource Pass}" />
+                                            </Grid>
+                                            <TextBlock Text="{Binding Solved, StringFormat=Solved by {0}}" FontSize="12" Foreground="{DynamicResource InkSoft}" Margin="0,4,0,0" />
+                                        </StackPanel>
+                                        <StackPanel Grid.Column="1">
+                                            <TextBlock FontSize="12" Foreground="{DynamicResource InkSoft}" TextWrapping="Wrap">
+                                                <Run Text="{Binding Attempted, Mode=OneWay}" /><Run Text="  ·  average attempts " /><Run Text="{Binding AverageAttempts, Mode=OneWay}" FontWeight="SemiBold" /><Run Text="  ·  median time to solve " /><Run Text="{Binding MedianTime, Mode=OneWay}" FontWeight="SemiBold" />
+                                            </TextBlock>
+                                            <TextBlock FontSize="12" Foreground="{DynamicResource InkSoft}" Margin="0,4,0,0" TextWrapping="Wrap">
+                                                <Run Text="Most common verdict: " /><Run Text="{Binding CommonVerdict, Mode=OneWay}" FontWeight="SemiBold" />
+                                            </TextBlock>
+                                            <TextBlock FontSize="12" Foreground="{DynamicResource InkSoft}" Margin="0,4,0,0" TextWrapping="Wrap">
+                                                <Run Text="By language (Accepted / submissions): " /><Run Text="{Binding Languages, Mode=OneWay}" />
+                                            </TextBlock>
+                                        </StackPanel>
+                                    </Grid>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </ScrollViewer>
+            </Border>
+
+            <!-- ── Similarity check (FR-T-22) ── -->
+            <Grid Visibility="{Binding IsSimilarityTab, Converter={StaticResource BoolToVisibility}}">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" MinHeight="120" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="2*" />
+                </Grid.RowDefinitions>
+                <DockPanel Margin="0,0,0,8">
+                    <ComboBox DockPanel.Dock="Right" Width="150" ItemsSource="{Binding Thresholds}" SelectedItem="{Binding Threshold}" DisplayMemberPath="Label"
+                              AutomationProperties.AutomationId="ThresholdPicker" />
+                    <TextBlock DockPanel.Dock="Right" Text="Flag pairs" VerticalAlignment="Center" Margin="0,0,8,0" Foreground="{DynamicResource InkSoft}" />
+                    <TextBlock Text="{Binding SimilarityNote}" Style="{StaticResource Soft}" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,16,0"
+                               AutomationProperties.AutomationId="SimilarityNote" />
+                </DockPanel>
+                <Border Grid.Row="1" Style="{StaticResource Card}" Padding="6">
+                    <ListBox Style="{StaticResource RowList}" ItemsSource="{Binding SimilarPairs}" SelectedItem="{Binding SelectedPair}" AutomationProperties.AutomationId="SimilarPairs">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate DataType="{x:Type vm:SimilarPairView}">
+                                <DockPanel>
+                                    <TextBlock DockPanel.Dock="Left" Text="{Binding Percent}" Width="56" FontWeight="Bold" Foreground="#D97706" VerticalAlignment="Center" />
+                                    <TextBlock DockPanel.Dock="Right" Text="{Binding Times}" FontSize="12" Foreground="{DynamicResource InkFaint}" VerticalAlignment="Center" />
+                                    <TextBlock TextTrimming="CharacterEllipsis" VerticalAlignment="Center">
+                                        <Run Text="{Binding Problem, Mode=OneWay}" FontWeight="SemiBold" /><Run Text=" · " /><Run Text="{Binding Language, Mode=OneWay}" Foreground="{DynamicResource InkSoft}" /><Run Text="   " /><Run Text="{Binding First, Mode=OneWay}" /><Run Text="  and  " Foreground="{DynamicResource InkFaint}" /><Run Text="{Binding Second, Mode=OneWay}" />
+                                    </TextBlock>
+                                </DockPanel>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                </Border>
+                <TextBlock Grid.Row="2" Text="SIDE BY SIDE (pick a pair)" Style="{StaticResource PanelHeading}" Margin="0,12,0,6" />
+                <Grid Grid.Row="3" Visibility="{Binding HasComparison, Converter={StaticResource BoolToVisibility}}">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition />
+                        <ColumnDefinition Width="10" />
+                        <ColumnDefinition />
+                    </Grid.ColumnDefinitions>
+                    <DockPanel>
+                        <TextBlock DockPanel.Dock="Top" Text="{Binding SelectedPair.First}" FontWeight="SemiBold" Margin="0,0,0,4" />
+                        <avalon:TextEditor Style="{StaticResource ReadOnlyCode}" Document="{Binding FirstCode}" SyntaxHighlighting="{Binding CompareHighlighting}"
+                                           AutomationProperties.AutomationId="FirstCode" />
+                    </DockPanel>
+                    <DockPanel Grid.Column="2">
+                        <TextBlock DockPanel.Dock="Top" Text="{Binding SelectedPair.Second}" FontWeight="SemiBold" Margin="0,0,0,4" />
+                        <avalon:TextEditor Style="{StaticResource ReadOnlyCode}" Document="{Binding SecondCode}" SyntaxHighlighting="{Binding CompareHighlighting}"
+                                           AutomationProperties.AutomationId="SecondCode" />
+                    </DockPanel>
+                </Grid>
+            </Grid>
+
+            <!-- ── Playback (FR-T-20) ── -->
+            <DockPanel Visibility="{Binding IsPlaybackTab, Converter={StaticResource BoolToVisibility}}">
+                <Grid DockPanel.Dock="Top" Margin="0,0,0,8">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="280" />
+                        <ColumnDefinition Width="10" />
+                        <ColumnDefinition />
+                    </Grid.ColumnDefinitions>
+                    <ComboBox ItemsSource="{Binding PlaybackStudents}" SelectedItem="{Binding PlaybackStudentChoice}" DisplayMemberPath="Label"
+                              AutomationProperties.AutomationId="PlaybackStudentPicker" />
+                    <ComboBox Grid.Column="2" ItemsSource="{Binding PlaybackProblems}" SelectedItem="{Binding PlaybackProblemChoice}" DisplayMemberPath="Label"
+                              AutomationProperties.AutomationId="PlaybackProblemPicker" />
+                </Grid>
+                <TextBlock DockPanel.Dock="Top" Text="{Binding PlaybackNote}" Style="{StaticResource Soft}" Margin="0,0,0,8"
+                           Visibility="{Binding PlaybackNote, Converter={StaticResource NullToVisibility}}" />
+                <StackPanel DockPanel.Dock="Top" Visibility="{Binding HasPlayback, Converter={StaticResource BoolToVisibility}}">
+                    <DockPanel Margin="0,0,0,6">
+                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                            <Button Content="⏮" Style="{StaticResource SmallButton}" Command="{Binding PlaybackStepCommand}" CommandParameter="first" ToolTip="First" Margin="0,0,4,0" />
+                            <Button Content="◀" Style="{StaticResource SmallButton}" Command="{Binding PlaybackStepCommand}" CommandParameter="prev" ToolTip="Earlier" Margin="0,0,4,0"
+                                    AutomationProperties.AutomationId="PlaybackPrev" />
+                            <Button Content="▶" Style="{StaticResource SmallButton}" Command="{Binding PlaybackStepCommand}" CommandParameter="next" ToolTip="Later" Margin="0,0,4,0"
+                                    AutomationProperties.AutomationId="PlaybackNext" />
+                            <Button Content="⏭" Style="{StaticResource SmallButton}" Command="{Binding PlaybackStepCommand}" CommandParameter="last" ToolTip="Last" Margin="0,0,4,0" />
+                            <Button Content="Next submission" Style="{StaticResource SmallButton}" Command="{Binding PlaybackStepCommand}" CommandParameter="submission" />
+                        </StackPanel>
+                        <TextBlock Text="{Binding PlaybackPosition}" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,12,0" AutomationProperties.AutomationId="PlaybackPosition" />
+                        <TextBlock x:Name="EventLabel" Text="{Binding PlaybackLabel}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                                   AutomationProperties.AutomationId="PlaybackLabel">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock">
+                                    <Setter Property="Foreground" Value="{DynamicResource InkSoft}" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding PlaybackIsSubmission}" Value="True">
+                                            <Setter Property="Foreground" Value="{DynamicResource Fail}" />
+                                            <Setter Property="FontWeight" Value="SemiBold" />
+                                        </DataTrigger>
+                                        <DataTrigger Binding="{Binding PlaybackPassed}" Value="True">
+                                            <Setter Property="Foreground" Value="{DynamicResource Pass}" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
+                    </DockPanel>
+                    <Slider Minimum="0" Maximum="{Binding PlaybackLast}" Value="{Binding PlaybackIndex}" IsSnapToTickEnabled="True" TickFrequency="1"
+                            SmallChange="1" LargeChange="5" Margin="0,0,0,8" AutomationProperties.AutomationId="PlaybackSlider" />
+                </StackPanel>
+                <avalon:TextEditor Style="{StaticResource ReadOnlyCode}" Document="{Binding PlaybackCode}" SyntaxHighlighting="{Binding PlaybackHighlighting}"
+                                   AutomationProperties.AutomationId="PlaybackCode" Visibility="{Binding HasPlayback, Converter={StaticResource BoolToVisibility}}" />
+            </DockPanel>
+            </Grid>
         </DockPanel>
     </Grid>
 </UserControl>

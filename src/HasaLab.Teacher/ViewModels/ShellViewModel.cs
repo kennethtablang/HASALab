@@ -91,7 +91,7 @@ public sealed partial class ShellViewModel : ObservableObject
             PickPackageToOpen = () => PickPackageToOpen?.Invoke(),
             PickPackageToSave = name => PickPackageToSave?.Invoke(name),
         };
-        ResultsPage = new ResultsPageViewModel(_host, teacher) { PickSaveFile = name => PickSaveFile?.Invoke(name) };
+        ResultsPage = new ResultsPageViewModel(_host, teacher, Theme) { PickSaveFile = name => PickSaveFile?.Invoke(name) };
         SessionPage.ShowPinRequested += (title, code, subtitle) => ShowBigCode?.Invoke(title, code, subtitle);
         SectionsPage.ShowCodeRequested += (title, code, subtitle) => ShowBigCode?.Invoke(title, code, subtitle);
         SessionPage.SessionEnded += () => _ = ResultsPage.LoadAsync();

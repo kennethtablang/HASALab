@@ -35,7 +35,12 @@ public partial class App : Application
         };
         shell.PickSaveFile = name =>
         {
-            var dialog = new SaveFileDialog { Title = "Export the gradebook", FileName = name, Filter = "CSV (opens in Excel)|*.csv", DefaultExt = ".csv" };
+            var excel = name.EndsWith(".xlsx", StringComparison.OrdinalIgnoreCase);
+            var dialog = new SaveFileDialog
+            {
+                Title = "Export the results", FileName = name,
+                Filter = excel ? "Excel workbook (*.xlsx)|*.xlsx" : "CSV (opens in Excel)|*.csv", DefaultExt = excel ? ".xlsx" : ".csv",
+            };
             return dialog.ShowDialog(window) == true ? dialog.FileName : null;
         };
         shell.PickPackageToOpen = () =>

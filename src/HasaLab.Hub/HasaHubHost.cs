@@ -61,6 +61,7 @@ public static class HasaHubHost
         services.AddScoped<HasaLab.Hub.Teaching.ProblemEditor>();
         services.AddScoped<HasaLab.Hub.Teaching.GradebookService>();
         services.AddScoped<HasaLab.Hub.Teaching.MonitorService>();
+        services.AddScoped<HasaLab.Hub.Teaching.AnalyticsService>();
 
         // HASA Judge (§13.6): the built-in compilers on this PC, N parallel workers, and the official judging pipeline.
         services.AddSingleton(_ => hubOptions.Judge);
