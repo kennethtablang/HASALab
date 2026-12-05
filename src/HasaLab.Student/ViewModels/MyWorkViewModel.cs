@@ -56,11 +56,13 @@ public sealed partial class MyWorkViewModel : ObservableObject
         };
         _account.WorkReturned += notice =>
         {
+            if (!IsAvailable) return;   // in a session: picked up when it ends
             if (!IsOpen) Toast = $"New feedback: your instructor returned {notice.ProblemCount} problem{(notice.ProblemCount == 1 ? "" : "s")} from \"{notice.ActivityTitle}\".";
             _ = RefreshAsync();
         };
         _account.ClarificationAnswered += id =>
         {
+            if (!IsAvailable) return;
             if (!IsOpen) Toast = "Your instructor answered your question.";
             _ = RefreshAsync(reopen: id);
         };
@@ -150,7 +152,7 @@ public sealed partial class MyWorkViewModel : ObservableObject
     [RelayCommand]
     private async Task RefreshAsync(long? reopen = null)
     {
-        if (!_account.IsSignedIn) return;
+        if (!IsAvailable) return;
         IsLoading = true;
         Error = null;
         try

@@ -413,6 +413,7 @@ public sealed class ReviewService(HasaLabDbContext db, IHubContext<LabHub, ILabH
 
     public async Task<IReadOnlyList<MyWorkActivity>> MyWorkAsync(int userId, CancellationToken ct = default)
     {
+        await NotInLiveSessionAsync(userId, ct);
         var items = await db.SubmissionReviews
             .Where(r => r.Status == ReviewStatus.Returned && r.Submission.SessionStudent.Student.UserId == userId)
             .Select(r => new
@@ -434,6 +435,7 @@ public sealed class ReviewService(HasaLabDbContext db, IHubContext<LabHub, ILabH
 
     public async Task<MyWorkDetail> MyWorkDetailAsync(int userId, long submissionId, CancellationToken ct = default)
     {
+        await NotInLiveSessionAsync(userId, ct);
         var review = await OwnReturnedAsync(userId, submissionId, ct);
         var sub = await db.Submissions.Where(s => s.SubmissionId == submissionId)
             .Select(s => new { s.ProblemId, s.LanguageId, s.SourceCode, s.Problem.ProblemType, s.Problem.Title, Activity = s.SessionStudent.LabSession.Activity.Title })
@@ -467,6 +469,7 @@ public sealed class ReviewService(HasaLabDbContext db, IHubContext<LabHub, ILabH
 
     public async Task<MyWorkClarification> ClarifyAsync(int userId, long submissionId, string message, CancellationToken ct = default)
     {
+        await NotInLiveSessionAsync(userId, ct);
         await OwnReturnedAsync(userId, submissionId, ct);
         var text = Clip(message, int.MaxValue) ?? throw new AccountException(ErrorCodes.InvalidRequest, "Write your question first.");
         if (text.Length > ClarificationLimits.MaxMessageChars)
@@ -482,6 +485,17 @@ public sealed class ReviewService(HasaLabDbContext db, IHubContext<LabHub, ILabH
         var teacherId = await db.Submissions.Where(s => s.SubmissionId == submissionId).Select(s => s.SessionStudent.LabSession.Activity.TeacherId).SingleAsync(ct);
         events.RaiseClarificationRequested(teacherId);
         return new MyWorkClarification(request.ClarificationRequestId, text, Utc(request.CreatedAt), null, null);
+    }
+
+    /// <summary>
+    /// §13.9: feedback is never available during a session. HASA Student hides My Work then, but the Hub enforces it too,
+    /// so earlier feedback can't be fetched by calling the API directly from a seat in a live or paused session.
+    /// </summary>
+    private async Task NotInLiveSessionAsync(int userId, CancellationToken ct)
+    {
+        if (await db.SessionStudents.AnyAsync(s => s.Student.UserId == userId && !s.IsRemoved
+                && (s.LabSession.Status == LabSessionStatus.Live || s.LabSession.Status == LabSessionStatus.Paused), ct))
+            throw new AccountException(ErrorCodes.InvalidRequest, "My Work is closed while you're in a live session.", 403);
     }
 
     private async Task<SubmissionReview> OwnReturnedAsync(int userId, long submissionId, CancellationToken ct) =>

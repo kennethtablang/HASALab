@@ -304,6 +304,13 @@ public class ReviewTests(HubFixture hub) : IAsyncLifetime
             return await db.SaveChangesAsync(Ct);
         });
 
+        // §13.9: no feedback during a session, even by calling the API directly from a seat in it.
+        foreach (var call in new Func<Task>[]
+                 {
+                     () => s.Ana.GetMyWorkAsync(Ct), () => s.Ana.GetMyWorkDetailAsync(s.AnaPrimes, Ct), () => s.Ana.ClarifyAsync(s.AnaPrimes, "Why?", Ct),
+                 })
+            Assert.Contains("live session", (await Assert.ThrowsAsync<HubClientException>(call)).Message);
+
         // Not while students can still submit.
         var open = await Use(r => r.OpenAsync(t, s.AnaPrimes, Ct));
         Assert.Contains("End the session", (await Assert.ThrowsAsync<AccountException>(() => Use(r => r.SaveAsync(t, DraftOf(open), approve: true, Ct)))).Message);
