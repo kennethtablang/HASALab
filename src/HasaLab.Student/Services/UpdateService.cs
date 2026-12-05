@@ -211,6 +211,16 @@ public sealed class UpdateService(Func<string?> feed, Func<IReadOnlyList<string>
             : Directory.EnumerateFiles(staging, ExecutableName, SearchOption.AllDirectories)
                 .Select(Path.GetDirectoryName).FirstOrDefault();
 
+    /// <summary>
+    /// Whether HASA Student can replace its own files (a per-user or dev copy). In Program Files it can't without an
+    /// administrator, so lab PCs have HASA Guard install updates instead (§18.3).
+    /// </summary>
+    public static bool CanUpdateItself => CanWriteTo(AppContext.BaseDirectory.TrimEnd(Path.DirectorySeparatorChar));
+
+    /// <summary>HASA Guard downloads only from http(s) feeds (never a share or a file path).</summary>
+    public static bool IsWebFeed(string? feed) =>
+        Uri.TryCreate(feed?.Trim(), UriKind.Absolute, out var uri) && uri.Scheme is "http" or "https";
+
     private static bool CanWriteTo(string directory)
     {
         try

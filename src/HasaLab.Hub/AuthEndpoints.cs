@@ -17,6 +17,14 @@ public static class AuthEndpoints
         app.MapGet("/api/hub", (IOptions<HubOptions> options) =>
             new HubInfo(options.Value.LabName, typeof(AuthEndpoints).Assembly.GetName().Version?.ToString(3) ?? "0", LabHubRoutes.ProtocolVersion));
 
+        // §18.3 lab-wide updates: the publisher's feed folder, read-only and anonymous (HASA Guard checks the signature
+        // itself; only manifest.json, its .sig and plain package names directly in the folder are served).
+        app.MapGet("/" + LabUpdateRoutes.Feed + "{name}", async (string name, LabUpdateService updates, CancellationToken ct) =>
+            await updates.FeedFileAsync(name, ct) is { } path
+                ? Results.File(path, name.EndsWith(".json", StringComparison.OrdinalIgnoreCase) ? "application/json" : "application/octet-stream",
+                    enableRangeProcessing: false)
+                : Results.NotFound());
+
         var auth = app.MapGroup("/api/auth");
         auth.MapPost("/register", (RegisterRequest request, AccountService accounts, CancellationToken ct) =>
             Run(() => accounts.RegisterStudentAsync(request, ct)));

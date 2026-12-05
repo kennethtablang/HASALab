@@ -23,6 +23,7 @@
         <DataTemplate DataType="{x:Type vm:ResultsPageViewModel}"><v:ResultsView /></DataTemplate>
         <DataTemplate DataType="{x:Type vm:AiPageViewModel}"><v:AiView /></DataTemplate>
         <DataTemplate DataType="{x:Type vm:InboxPageViewModel}"><v:InboxView /></DataTemplate>
+        <DataTemplate DataType="{x:Type vm:UpdatesPageViewModel}"><v:UpdatesView /></DataTemplate>
     </Window.Resources>
 
     <Grid x:Name="RootGrid">
@@ -60,6 +61,9 @@
                         <Button Style="{StaticResource NavButton}" Content="AI" AutomationProperties.AutomationId="NavAi"
                                 Tag="{Binding Page, Converter={StaticResource Equals}, ConverterParameter=Ai}"
                                 Command="{Binding NavigateCommand}" CommandParameter="{x:Static vm:ConsolePage.Ai}" />
+                        <Button Style="{StaticResource NavButton}" Content="Updates" AutomationProperties.AutomationId="NavUpdates"
+                                Tag="{Binding Page, Converter={StaticResource Equals}, ConverterParameter=Updates}"
+                                Command="{Binding NavigateCommand}" CommandParameter="{x:Static vm:ConsolePage.Updates}" />
                     </StackPanel>
                 </StackPanel>
 

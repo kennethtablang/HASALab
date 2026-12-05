@@ -4,7 +4,8 @@
 .DESCRIPTION
   - Copies HASA Student, HASA Guard, the problem bank and the compilers to C:\Program Files\HASA Lab (folder
     writable by administrators only, as HASA Guard requires).
-  - Writes the lab-wide settings file hasa-student.json (HASA Hub address, lockdown, USB, update feed).
+  - Writes the lab-wide settings file hasa-student.json (HASA Hub address, lockdown, USB, update feed, and an extra
+    update publisher key with UPDATEKEY=; the key of the release's own publisher is already built in).
   - Installs the HASA Guard service (LocalSystem, automatic start, restarts if it stops) and gives it the lab secret,
     so the teacher's offline unlock codes work on this PC.
   - Starts HASA Student at every sign-in, adds it to the Start menu and to Apps & features (uninstall).
@@ -23,6 +24,7 @@ param(
     [ValidateSet('auto', 'on', 'off')] [string]$Lockdown = 'auto',
     [switch]$BlockUsbStorage,
     [string]$UpdateFeed = '',
+    [string]$UpdateKey = '',
     [string]$InstallDir = (Join-Path $env:ProgramFiles 'HASA Lab'),
     [switch]$NoGuard,
     [switch]$Quiet,
@@ -31,7 +33,7 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 
-# The spec's installer syntax: /quiet LABSECRET=… HUBIP=… LOCKDOWN=… BLOCKUSB=1 UPDATEFEED=…
+# The spec's installer syntax: /quiet LABSECRET=… HUBIP=… LOCKDOWN=… BLOCKUSB=1 UPDATEFEED=… UPDATEKEY=…
 foreach ($item in $Rest) {
     if ($item -match '^[/-]quiet$') { $Quiet = $true; continue }
     if ($item -match '^[/-]dryrun$') { $DryRun = $true; continue }
@@ -43,6 +45,7 @@ foreach ($item in $Rest) {
         'LOCKDOWN' { $Lockdown = $Matches[2].ToLowerInvariant() }
         'BLOCKUSB' { $BlockUsbStorage = $Matches[2] -in '1', 'true', 'yes' }
         'UPDATEFEED' { $UpdateFeed = $Matches[2] }
+        'UPDATEKEY' { $UpdateKey = $Matches[2] }
         'INSTALLDIR' { $InstallDir = $Matches[2] }
         default { throw "Unknown option: $item" }
     }
@@ -55,6 +58,7 @@ if (-not $isAdmin -and -not $DryRun) {
     $argList = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "`"$PSCommandPath`"", '-HubAddress', "`"$HubAddress`"", '-Lockdown', $Lockdown, '-InstallDir', "`"$InstallDir`"")
     if ($LabSecret) { $argList += @('-LabSecret', "`"$LabSecret`"") }
     if ($UpdateFeed) { $argList += @('-UpdateFeed', "`"$UpdateFeed`"") }
+    if ($UpdateKey) { $argList += @('-UpdateKey', "`"$UpdateKey`"") }
     if ($BlockUsbStorage) { $argList += '-BlockUsbStorage' }
     if ($NoGuard) { $argList += '-NoGuard' }
     if ($Quiet) { $argList += '-Quiet' }
@@ -172,6 +176,12 @@ Step "Write the lab-wide settings (hub: $HubAddress, lockdown: $Lockdown, USB bl
     $settings['lockdown'] = $Lockdown
     $settings['blockUsbStorage'] = [bool]$BlockUsbStorage
     if ($UpdateFeed) { $settings['updateFeed'] = $UpdateFeed }
+    if ($UpdateKey) {
+        # Another update publisher this lab trusts (spec 18.3); HASA Guard reads keys only from this admin-only file.
+        $keys = @(@($settings['updatePublicKeys']) | Where-Object { $_ })
+        if ($UpdateKey -notin $keys) { $keys += $UpdateKey }
+        $settings['updatePublicKeys'] = $keys
+    }
     $settings | ConvertTo-Json -Depth 6 | Set-Content -LiteralPath $file -Encoding utf8
 }
 

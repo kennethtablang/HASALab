@@ -54,11 +54,19 @@ public enum GuardRequestKind
     Unlock,
 
     Status,
+
+    /// <summary>
+    /// §18.3: install the HASA Student update published at <see cref="GuardRequest.Feed"/> (an http(s) feed). The Guard
+    /// checks the publisher's signature, version and SHA-256 itself, answers <see cref="GuardEventKind.UpdateReady"/>,
+    /// waits for HASA Student to close, replaces its files and starts it again for the same user.
+    /// </summary>
+    InstallUpdate,
 }
 
-public sealed record GuardRequest(GuardRequestKind Kind, GuardPolicy? Policy = null, string? Code = null, string? Reason = null);
+public sealed record GuardRequest(GuardRequestKind Kind, GuardPolicy? Policy = null, string? Code = null, string? Reason = null, string? Feed = null);
 
-public enum GuardEventKind { Status, Violation, Released, Error }
+/// <summary><c>Update*</c>: progress of <see cref="GuardRequestKind.InstallUpdate"/>; <c>UpdateReady</c> means "close HASA Student now".</summary>
+public enum GuardEventKind { Status, Violation, Released, Error, UpdateProgress, UpdateReady, UpdateFailed }
 
 /// <param name="RestartExplorer">After a strict lockdown: HASA Student starts Explorer again for the user.</param>
 public sealed record GuardEvent(GuardEventKind Kind, bool Engaged = false, string? Message = null, ViolationType? Violation = null,

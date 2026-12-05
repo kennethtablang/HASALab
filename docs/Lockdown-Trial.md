@@ -2,7 +2,7 @@
 
 **Goal:** prove on real hardware that a session locks the PC down and that **every** way out works, before any class uses it. Lockdown is the one part of HASA Lab that can leave a PC unusable if it misbehaves, so it must not be tried first on a class.
 
-**Time:** about 1½ hours. **People:** one person at the student PC, one at the teacher PC (can be the same person).
+**Time:** about 2 hours (with the update push, §5). **People:** one person at the student PC, one at the teacher PC (can be the same person).
 
 ## What you need
 
@@ -57,7 +57,20 @@ Write the result of every step in the table at the end. **Stop at the first FAIL
 2. Reinstall with `BLOCKUSB=1`, start a session, plug in a USB drive. **Expect:** it doesn't appear; after the session it does.
 3. With **Idle shield** on, leave the PC for longer than the idle time. **Expect:** the code is hidden; holding *Hold to show my code* for a second brings it back.
 
-## 5. Uninstall (administrator)
+## 5. Update push (HASA Guard installs it)
+
+On the teacher PC, publish a newer HASA Student than the one installed, with the same signing key the release was built with: `tools\Publish-StudentUpdate.ps1 -Version <installed + 0.0.1> -Feed C:\HasaUpdates -Notes "Trial"`. In HASA Console's **Updates** page choose `C:\HasaUpdates`. Then:
+
+| # | Do | Expect |
+|---|---|---|
+| 5a | Sign in on the student PC (standard account, not in a session). Console → Updates → *Refresh*. | The PC is listed with the installed version and *Needs the update*. |
+| 5b | Start a session the student joins, then *Push update to the lab*. | The notice says the PC in a session was skipped; nothing happens on the student PC. End the session. |
+| 5c | *Push update to the lab* again. | Within a minute HASA Student closes and comes back **on the student's desktop, as the student**, with the new version in ⓘ. No UAC prompt. After the student signs in, the Console shows *Up to date*. `Guard\data\guard.log` says *HASA Student updated from … to …*. |
+| 5d | As administrator, look in `C:\Program Files\HASA Lab\Guard\data`. | No `updates` folder left behind. `hasa-student.json` and the `Guard` folder are unchanged (check the dates). |
+| 5e | Publish a package signed with a **different** key (`-KeyFile C:\temp\other-key.json`, version + 1) and push. | ⓘ says the update isn't signed by this lab's publisher; nothing changes. Push again at once: *Try again in a few minutes*. |
+| 5f | In the ⓘ panel, set the update source to `\\<another PC>\share` and press *Install and restart* if an update is offered. | HASA Guard refuses (*only from an http address*); the PC never connects to that share. |
+
+## 6. Uninstall (administrator)
 
 *Apps & features* → *HASA Student (with HASA Guard)* → Uninstall. **Expect:** the HasaGuard service is gone, `C:\Program Files\HASA Lab` is gone, `Test-HasaGuard.ps1` reports nothing installed and no lockdown values set.
 
@@ -75,6 +88,7 @@ Write the result of every step in the table at the end. **Stop at the first FAIL
 | 3f Service stopped | | |
 | 3g Power cut | | |
 | 4 Strict / USB / idle shield | | |
-| 5 Uninstall | | |
+| 5 Update push (5a–5f) | | |
+| 6 Uninstall | | |
 
 **Go / no-go:** every row must pass before the pilot. A failure in 3a–3g is a stop: fix and repeat the whole trial.

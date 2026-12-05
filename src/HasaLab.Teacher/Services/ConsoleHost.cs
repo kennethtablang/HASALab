@@ -47,6 +47,17 @@ public sealed class ConsoleHost(ConsoleSettings settings) : IAsyncDisposable
         }
     }
 
+    /// <summary>§18.3: where student PCs download pushed updates (HASA Student uses the address it connected to).</summary>
+    public string UpdateFeedText
+    {
+        get
+        {
+            var uri = new Uri(settings.HubUrls.Split(';')[0].Replace("0.0.0.0", "localhost").Replace("*", "localhost").Replace("+", "localhost"));
+            var host = !uri.IsLoopback || settings.HubUrls.Contains("0.0.0.0") ? LanAddress() ?? Environment.MachineName : uri.Host;
+            return $"{uri.Scheme}://{host}:{uri.Port}/{Protocol.LabUpdateRoutes.Feed}";
+        }
+    }
+
     // ── Database (§18.1 first-run setup) ─────────────────────────────────────────────
 
     public async Task<DatabaseCheck> CheckDatabaseAsync(CancellationToken ct = default)

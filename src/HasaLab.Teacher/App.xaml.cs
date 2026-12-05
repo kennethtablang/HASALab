@@ -33,6 +33,11 @@ public partial class App : Application
             };
             return dialog.ShowDialog(window) == true ? dialog.FileName : null;
         };
+        shell.PickFolder = () =>
+        {
+            var dialog = new OpenFolderDialog { Title = "Choose the folder HASA Student updates are published to" };
+            return dialog.ShowDialog(window) == true ? dialog.FolderName : null;
+        };
         shell.PickSaveFile = name =>
         {
             var excel = name.EndsWith(".xlsx", StringComparison.OrdinalIgnoreCase);

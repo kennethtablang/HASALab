@@ -146,6 +146,20 @@ public sealed partial class LockdownViewModel : ObservableObject
             UnlockError = "HASA Guard didn't answer. Try again.";
     }
 
+    /// <summary>HASA Guard's answers about an update install (§18.3), on the UI thread.</summary>
+    public event Action<GuardEvent>? UpdateEvent;
+
+    /// <summary>
+    /// §18.3: asks HASA Guard to install the update at <paramref name="feed"/>. Uses the same pipe as the lockdown (the
+    /// Guard serves one HASA Student at a time). False when HASA Guard isn't running.
+    /// </summary>
+    public async Task<bool> RequestUpdateInstallAsync(string feed)
+    {
+        var guard = _guard ??= NewGuard();
+        return await guard.ConnectAsync(TimeSpan.FromMilliseconds(500))
+               && await guard.SendAsync(new GuardRequest(GuardRequestKind.InstallUpdate, Feed: feed));
+    }
+
     private GuardConnection NewGuard()
     {
         var guard = _newGuard();
@@ -166,6 +180,9 @@ public sealed partial class LockdownViewModel : ObservableObject
             case GuardEventKind.Released:
                 if (e.RestartExplorer) RestartExplorer();
                 if (State != LockdownState.Off) _ = ReleaseAsync(LockdownState.Released, e.Message, tellGuard: false);
+                break;
+            case GuardEventKind.UpdateProgress or GuardEventKind.UpdateReady or GuardEventKind.UpdateFailed:
+                UpdateEvent?.Invoke(e);
                 break;
             case GuardEventKind.Error when IsUnlockOpen:
                 UnlockError = e.Message;

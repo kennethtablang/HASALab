@@ -84,6 +84,9 @@ public interface ILabHubClient
 
     /// <summary>FR-T-35: the teacher answered a clarification request about this submission.</summary>
     Task ClarificationAnswered(long submissionId);
+
+    /// <summary>§18.3: the teacher pushed an update to the lab; install it from the Hub's feed (never during a session).</summary>
+    Task UpdateAvailable(UpdateNotice notice);
 }
 
 public enum BroadcastSeverity : byte { Info, Warning, Urgent }

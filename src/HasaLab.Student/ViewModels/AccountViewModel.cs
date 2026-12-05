@@ -78,6 +78,7 @@ public sealed partial class AccountViewModel : ObservableObject
         _hub.VerdictReady += report => Post(() => VerdictReady?.Invoke(report));
         _hub.SessionRejoined += result => Post(() => SessionRejoined?.Invoke(result));
         _hub.WorkReturned += notice => Post(() => WorkReturned?.Invoke(notice));
+        _hub.UpdateAvailable += notice => Post(() => UpdatePushed?.Invoke(notice));
         _hub.ClarificationAnswered += id => Post(() => ClarificationAnswered?.Invoke(id));
     }
 
@@ -117,6 +118,12 @@ public sealed partial class AccountViewModel : ObservableObject
 
     // My Work (§13.8, FR-S-18–20): Home mode, over HTTP.
     public event Action<WorkReturnedNotice>? WorkReturned;
+
+    /// <summary>§18.3: the teacher pushed a HASA Student update to the lab.</summary>
+    public event Action<UpdateNotice>? UpdatePushed;
+
+    /// <summary>The connected Hub's update feed (<c>http://{hub}/update/</c>), if connected.</summary>
+    public string? HubUpdateFeed => _hub.UpdateFeed?.AbsoluteUri;
     public event Action<long>? ClarificationAnswered;
     public Task<IReadOnlyList<MyWorkActivity>> GetMyWorkAsync() => _hub.GetMyWorkAsync();
     public Task<MyWorkDetail> GetMyWorkDetailAsync(long submissionId) => _hub.GetMyWorkDetailAsync(submissionId);

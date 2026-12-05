@@ -8,7 +8,7 @@ namespace HasaLab.Teacher.ViewModels;
 
 public enum ShellScreen { Setup, SignIn, Main }
 
-public enum ConsolePage { Session, Sections, Activities, Problems, Results, Inbox, Ai }
+public enum ConsolePage { Session, Sections, Activities, Problems, Results, Inbox, Ai, Updates }
 
 /// <summary>HASA Console's window: first-run setup → sign-in → the pages, with the embedded Hub running underneath.</summary>
 public sealed partial class ShellViewModel : ObservableObject
@@ -35,6 +35,7 @@ public sealed partial class ShellViewModel : ObservableObject
     /// <summary>Set by the window: show a big code (Session PIN or enrollment code) for the projector.</summary>
     public Action<string, string, string>? ShowBigCode { get; set; }
     public Func<string?>? PickClassListFile { get; set; }
+    public Func<string?>? PickFolder { get; set; }
     public Func<string, string?>? PickSaveFile { get; set; }
     public Func<string?>? PickPackageToOpen { get; set; }
     public Func<string, string?>? PickPackageToSave { get; set; }
@@ -54,6 +55,7 @@ public sealed partial class ShellViewModel : ObservableObject
     public ResultsPageViewModel? ResultsPage { get; private set; }
     public AiPageViewModel? AiPage { get; private set; }
     public InboxPageViewModel? InboxPage { get; private set; }
+    public UpdatesPageViewModel? UpdatesPage { get; private set; }
 
     /// <summary>"Inbox", with the number of unanswered questions (FR-T-35).</summary>
     [ObservableProperty] public partial string InboxLabel { get; set; } = "Inbox";
@@ -67,6 +69,7 @@ public sealed partial class ShellViewModel : ObservableObject
         ConsolePage.Results => ResultsPage,
         ConsolePage.Ai => AiPage,
         ConsolePage.Inbox => InboxPage,
+        ConsolePage.Updates => UpdatesPage,
         _ => null,
     };
 
@@ -101,6 +104,7 @@ public sealed partial class ShellViewModel : ObservableObject
         ResultsPage = new ResultsPageViewModel(_host, teacher, Theme) { PickSaveFile = name => PickSaveFile?.Invoke(name) };
         AiPage = new AiPageViewModel(_host, teacher);
         InboxPage = new InboxPageViewModel(_host, teacher);
+        UpdatesPage = new UpdatesPageViewModel(_host) { PickFolder = () => PickFolder?.Invoke() };
         InboxPage.UnansweredChanged += n => InboxLabel = n > 0 ? $"Inbox ({n})" : "Inbox";
         _host.Events.ClarificationRequested += id =>
         {
@@ -131,6 +135,7 @@ public sealed partial class ShellViewModel : ObservableObject
             case ConsolePage.Results when ResultsPage is not null: await ResultsPage.LoadAsync(); break;
             case ConsolePage.Ai when AiPage is not null: await AiPage.LoadAsync(); break;
             case ConsolePage.Inbox when InboxPage is not null: await InboxPage.LoadAsync(); break;
+            case ConsolePage.Updates when UpdatesPage is not null: await UpdatesPage.LoadAsync(); break;
             case ConsolePage.Activities when ActivitiesPage is not null: await ActivitiesPage.LoadRubricsAsync(); break;
         }
     }

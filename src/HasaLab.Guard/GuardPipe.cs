@@ -11,7 +11,7 @@ namespace HasaLab.Guard;
 /// (<see cref="GuardOptions.StudentPath"/>); its Windows session and user come from its process token, so the
 /// lockdown always applies to the student actually sitting at the PC.
 /// </summary>
-public sealed class GuardPipeServer(GuardEngine engine, GuardOptions options, Action<string> log)
+public sealed class GuardPipeServer(GuardEngine engine, GuardOptions options, Action<string> log, UpdateInstaller? updates = null)
 {
     public async Task RunAsync(CancellationToken ct)
     {
@@ -68,6 +68,7 @@ public sealed class GuardPipeServer(GuardEngine engine, GuardOptions options, Ac
         var outbox = Channel.CreateUnbounded<GuardEvent>();
         void Forward(GuardEvent e) => outbox.Writer.TryWrite(e);
         engine.Event += Forward;
+        if (updates is not null) updates.Event += Forward;
         using var stop = CancellationTokenSource.CreateLinkedTokenSource(ct);
         var sending = Task.Run(async () =>
         {
@@ -97,12 +98,19 @@ public sealed class GuardPipeServer(GuardEngine engine, GuardOptions options, Ac
                     case GuardRequestKind.Status:
                         Forward(engine.Status());
                         break;
+                    case GuardRequestKind.InstallUpdate when updates is not null:
+                        updates.Request(client, request.Feed);
+                        break;
+                    case GuardRequestKind.InstallUpdate:
+                        Forward(new GuardEvent(GuardEventKind.UpdateFailed, Message: "This HASA Guard doesn't install updates."));
+                        break;
                 }
             }
         }
         finally
         {
             engine.Event -= Forward;
+            if (updates is not null) updates.Event -= Forward;
             outbox.Writer.TryComplete();
             await stop.CancelAsync();
             try { await sending; } catch (OperationCanceledException) { } catch (IOException) { }

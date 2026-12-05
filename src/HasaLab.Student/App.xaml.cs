@@ -63,6 +63,12 @@ public partial class App : Application
 
         var window = new MainWindow(theme) { DataContext = shell };
         about.ShutdownRequested += () => window.Close();
+
+        // §18.3 lab-wide updates: the teacher's push, installed by HASA Guard on lab PCs (Program Files), never in a session.
+        about.HubFeed = () => account.HubUpdateFeed;
+        about.InstallThroughGuard = feed => shell.Lockdown!.RequestUpdateInstallAsync(feed);
+        shell.Lockdown!.UpdateEvent += about.OnGuardUpdateEvent;
+        account.UpdatePushed += notice => _ = about.InstallPushedAsync(notice);
         // Autosave (FR-S-11): every 5 s, and once more as the window closes (including before an update installs).
         var autosave = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(5) };
         autosave.Tick += (_, _) => shell.SaveAllDrafts();

@@ -35,16 +35,35 @@ public static class FolderSecurity
         {
             if (!dir.Exists) { problem = $"{dir.FullName} doesn't exist"; return false; }
             if (dir.Attributes.HasFlag(FileAttributes.ReparsePoint)) { problem = $"{dir.FullName} is a link"; return false; }
-            var security = dir.GetAccessControl();
-            if (!Trusted(security.GetOwner(typeof(SecurityIdentifier)))) { problem = $"{dir.FullName} is owned by someone else"; return false; }
-            foreach (FileSystemAccessRule rule in security.GetAccessRules(true, true, typeof(SecurityIdentifier)))
+            if (!OnlyTrustedCanChange(dir.GetAccessControl(), dir.FullName, out problem)) return false;
+        }
+        return true;
+    }
+
+    /// <summary>
+    /// Whether a file only SYSTEM, administrators and TrustedInstaller can change (a file in an admin-only folder can
+    /// still carry its own rule letting users write it). A missing file passes: there is nothing to trust.
+    /// </summary>
+    public static bool IsAdminOnlyFile(string path, out string? problem)
+    {
+        problem = null;
+        var file = new FileInfo(path);
+        if (!file.Exists) return true;
+        if (file.Attributes.HasFlag(FileAttributes.ReparsePoint)) { problem = $"{file.FullName} is a link"; return false; }
+        return OnlyTrustedCanChange(file.GetAccessControl(), file.FullName, out problem);
+    }
+
+    private static bool OnlyTrustedCanChange(FileSystemSecurity security, string name, out string? problem)
+    {
+        problem = null;
+        if (!Trusted(security.GetOwner(typeof(SecurityIdentifier)))) { problem = $"{name} is owned by someone else"; return false; }
+        foreach (FileSystemAccessRule rule in security.GetAccessRules(true, true, typeof(SecurityIdentifier)))
+        {
+            if (rule.AccessControlType != AccessControlType.Allow || Trusted(rule.IdentityReference)) continue;
+            if ((rule.FileSystemRights & Changes) != 0)
             {
-                if (rule.AccessControlType != AccessControlType.Allow || Trusted(rule.IdentityReference)) continue;
-                if ((rule.FileSystemRights & Changes) != 0)
-                {
-                    problem = $"{rule.IdentityReference} can change {dir.FullName}";
-                    return false;
-                }
+                problem = $"{rule.IdentityReference} can change {name}";
+                return false;
             }
         }
         return true;

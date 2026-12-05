@@ -15,4 +15,8 @@
   <ItemGroup>
     <Using Include="Xunit" />
   </ItemGroup>
+  <ItemGroup>
+    <!-- Read back by UpdateInstallerTests (AssemblyMetadata.Read). -->
+    <AssemblyMetadata Include="HasaGuardTestValue" Value="read-without-loading" />
+  </ItemGroup>
 </Project>

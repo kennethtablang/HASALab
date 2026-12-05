@@ -1,0 +1,95 @@
+<UserControl x:Class="HasaLab.Teacher.Views.UpdatesView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:vm="clr-namespace:HasaLab.Teacher.ViewModels"
+             mc:Ignorable="d" d:DataContext="{d:DesignInstance Type=vm:UpdatesPageViewModel}">
+    <!-- §18.3: push a HASA Student update to the whole lab; HASA Guard installs it on each PC -->
+    <Grid Margin="20,16">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+        <StackPanel Margin="0,0,0,10">
+            <TextBlock Text="HASA Student updates" Style="{StaticResource PageTitle}" />
+            <TextBlock Style="{StaticResource Soft}" TextWrapping="Wrap"
+                       Text="Publish an update with tools\Publish-StudentUpdate.ps1, choose its folder here, then push it. HASA Guard on each PC checks the publisher's signature before installing. PCs in a session are never updated." />
+        </StackPanel>
+        <StackPanel Grid.Row="1">
+            <Border Style="{StaticResource ErrorStrip}" Visibility="{Binding Error, Converter={StaticResource NullToVisibility}}">
+                <TextBlock Text="{Binding Error}" Foreground="{DynamicResource ErrorText}" TextWrapping="Wrap" AutomationProperties.AutomationId="UpdatesError" />
+            </Border>
+            <Border Style="{StaticResource NoticeStrip}" Visibility="{Binding Notice, Converter={StaticResource NullToVisibility}}">
+                <TextBlock Text="{Binding Notice}" Foreground="{DynamicResource InfoText}" TextWrapping="Wrap" AutomationProperties.AutomationId="UpdatesNotice" />
+            </Border>
+        </StackPanel>
+
+        <Border Grid.Row="2" Style="{StaticResource Card}" Padding="18,14" Margin="0,0,0,14">
+            <StackPanel>
+                <TextBlock Text="Update folder" Style="{StaticResource FieldLabel}" />
+                <DockPanel>
+                    <Button DockPanel.Dock="Right" Content="Save" Style="{StaticResource GhostButton}" Margin="8,0,0,0" Command="{Binding SaveFolderCommand}"
+                            AutomationProperties.AutomationId="SaveFeedFolderButton" />
+                    <Button DockPanel.Dock="Right" Content="Browse…" Style="{StaticResource GhostButton}" Margin="8,0,0,0" Command="{Binding BrowseCommand}"
+                            AutomationProperties.AutomationId="BrowseFeedFolderButton" />
+                    <TextBox Style="{StaticResource InputBox}" Text="{Binding FeedFolder, UpdateSourceTrigger=PropertyChanged}"
+                             AutomationProperties.AutomationId="FeedFolderBox" AutomationProperties.Name="Update folder" />
+                </DockPanel>
+                <TextBlock Style="{StaticResource Soft}" FontSize="12" Margin="0,6,0,0" TextWrapping="Wrap">
+                    <Run Text="Student PCs download it from" /> <Run Text="{Binding FeedAddress, Mode=OneWay}" FontFamily="Consolas" />
+                </TextBlock>
+
+                <Border Background="{DynamicResource RowHover}" CornerRadius="8" Padding="12,10" Margin="0,12,0,0"
+                        Visibility="{Binding FeedVersion, Converter={StaticResource NullToVisibility}}">
+                    <StackPanel>
+                        <TextBlock Text="{Binding FeedVersion}" FontSize="16" FontWeight="SemiBold" AutomationProperties.AutomationId="FeedVersion" />
+                        <TextBlock Text="{Binding FeedDetail}" Style="{StaticResource Soft}" FontSize="12" />
+                        <TextBlock Text="{Binding ReleaseNotes}" TextWrapping="Wrap" Margin="0,6,0,0"
+                                   Visibility="{Binding ReleaseNotes, Converter={StaticResource NullToVisibility}}" />
+                    </StackPanel>
+                </Border>
+                <TextBlock Text="{Binding Problem}" Foreground="{DynamicResource ErrorText}" TextWrapping="Wrap" Margin="0,10,0,0"
+                           Visibility="{Binding Problem, Converter={StaticResource NullToVisibility}}" AutomationProperties.AutomationId="FeedProblem" />
+                <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
+                    <Button Content="Push update to the lab" Style="{StaticResource PrimaryButton}" Command="{Binding PushCommand}"
+                            AutomationProperties.AutomationId="PushUpdateButton" />
+                    <Button Content="Refresh" Style="{StaticResource GhostButton}" Margin="8,0,0,0" Command="{Binding RefreshCommand}"
+                            AutomationProperties.AutomationId="RefreshUpdatesButton" />
+                </StackPanel>
+            </StackPanel>
+        </Border>
+
+        <Border Grid.Row="3" Style="{StaticResource Card}" Padding="6">
+            <DockPanel>
+                <TextBlock DockPanel.Dock="Top" Text="{Binding PcSummary}" Style="{StaticResource Soft}" Margin="10,6,10,8" TextWrapping="Wrap"
+                           AutomationProperties.AutomationId="UpdatePcSummary" />
+                <ListBox Style="{StaticResource RowList}" ItemsSource="{Binding Pcs}" AutomationProperties.AutomationId="UpdatePcList">
+                    <ListBox.ItemTemplate>
+                        <DataTemplate DataType="{x:Type vm:UpdatePcRow}">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="160" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="110" />
+                                    <ColumnDefinition Width="230" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="{Binding Pc.Machine}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                <TextBlock Grid.Column="1" Text="{Binding Pc.Student}" TextTrimming="CharacterEllipsis" />
+                                <TextBlock Grid.Column="2" Text="{Binding Version}" FontFamily="Consolas" />
+                                <TextBlock Grid.Column="3" x:Name="StateText" Text="{Binding State}" Foreground="{DynamicResource InkFaint}" />
+                            </Grid>
+                            <DataTemplate.Triggers>
+                                <DataTrigger Binding="{Binding Pc.UpToDate}" Value="False">
+                                    <Setter TargetName="StateText" Property="Foreground" Value="{DynamicResource Brand}" />
+                                </DataTrigger>
+                            </DataTemplate.Triggers>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+            </DockPanel>
+        </Border>
+    </Grid>
+</UserControl>

@@ -75,7 +75,18 @@ namespace HasaLab.Guard.Service
             using var engine = new GuardEngine(options, new WindowsRegistry(), new WindowsProcesses(), IsAlive,
                 () => trusted ? GuardSecrets.Load(options.LabSecretPath) : null, clock, Log);
             engine.RestorePending();
-            var server = new GuardPipeServer(engine, options, Log);
+
+            // §18.3 lab-wide updates: HASA Student lives in Program Files, so the Guard installs what the teacher pushes.
+            var installFolder = Path.GetDirectoryName(options.StudentPath!)!;
+            using var downloader = new HttpUpdateDownloader();
+            var updates = new UpdateInstaller(new UpdateInstallerOptions
+            {
+                InstallFolder = installFolder,
+                WorkFolder = Path.Combine(GuardOptions.DataFolder, "updates"),
+                InstallFolderTrusted = () => trusted && InstallFolderIsTrusted(installFolder, Log),
+                StudentRunning = () => Process.GetProcessesByName("HasaStudent").Any(p => { using (p) return !p.HasExited; }),
+            }, downloader, new WindowsAppLauncher(Log), () => engine.IsEngaged, clock, Log);
+            var server = new GuardPipeServer(engine, options, Log, updates);
             var serving = server.RunAsync(stoppingToken);
             try
             {
@@ -94,6 +105,27 @@ namespace HasaLab.Guard.Service
                 engine.Release("HASA Guard stopped");
                 await serving.ContinueWith(_ => { });
             }
+        }
+
+        /// <summary>
+        /// The Guard replaces HASA Student's files and trusts the keys in its folder only if students can't change any of it:
+        /// the install folder (and Program Files above it), the lab settings file and HASA Student's DLL.
+        /// </summary>
+        private static bool InstallFolderIsTrusted(string installFolder, Action<string> log)
+        {
+            try
+            {
+                if (FolderSecurity.IsAdminOnly(installFolder, out var problem)
+                    && FolderSecurity.IsAdminOnlyFile(Path.Combine(installFolder, UpdateInstaller.LabSettingsFile), out problem)
+                    && FolderSecurity.IsAdminOnlyFile(Path.Combine(installFolder, UpdateInstaller.StudentDll), out problem))
+                    return true;
+                log($"Updates refused: {problem}.");
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidOperationException)
+            {
+                log($"Updates refused: {e.Message}.");
+            }
+            return false;
         }
 
         private static bool IsAlive(int pid)

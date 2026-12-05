@@ -9,6 +9,9 @@
   With -CertificateThumbprint every HASA executable and assembly is Authenticode-signed (needs signtool from the
   Windows SDK and the code-signing certificate in the current user's store). Without it the build is unsigned and
   Windows SmartScreen and some antivirus programs will warn about it.
+  HASA Student is built with the update publisher's public key (from -UpdateKeyFile, the key
+  tools\Publish-StudentUpdate.ps1 signs with), so installed PCs accept that publisher's updates, which HASA Guard
+  installs when the teacher pushes them (spec 18.3). Only the public half is read.
 .EXAMPLE
   .\tools\Build-Release.ps1 -Version 0.9.0
 .EXAMPLE
@@ -22,7 +25,8 @@ param(
     [string]$CertificateThumbprint = '',
     [string]$TimestampUrl = 'http://timestamp.digicert.com',
     [switch]$NoToolchains,
-    [switch]$NoZip
+    [switch]$NoZip,
+    [string]$UpdateKeyFile = (Join-Path $env:APPDATA 'HasaLab\update-signing-key.json')
 )
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
@@ -42,10 +46,18 @@ if ($dirty) { Write-Warning "Uncommitted changes in $root`: this build can't be 
 if (Test-Path $release) { Remove-Item -LiteralPath $release -Recurse -Force }
 New-Item -ItemType Directory -Force $studentFiles, $consoleFiles | Out-Null
 
+# The update publisher's public key, built into HASA Student (spec 18.3).
+$updateKey = ''
+if (Test-Path -LiteralPath $UpdateKeyFile) { $updateKey = (Get-Content -LiteralPath $UpdateKeyFile -Raw | ConvertFrom-Json).publicKey }
+if ($updateKey) { Write-Host "Update publisher key: $updateKey" }
+else { Write-Warning "No update signing key at $UpdateKeyFile`: installed PCs will refuse updates until one is given (setup UPDATEKEY=). Run tools\Publish-StudentUpdate.ps1 once to create it." }
+
 function Publish([string]$project, [string]$target) {
     Write-Host "Publishing $project ..."
+    $extra = @()
+    if ($project -eq 'HasaLab.Student' -and $updateKey) { $extra += "-p:HasaUpdatePublicKey=$updateKey" }
     dotnet publish (Join-Path $root "src\$project\$project.csproj") -c Release -r win-x64 --self-contained true `
-        -p:Version=$Version -p:DebugType=none -o $target | Out-Host
+        -p:Version=$Version -p:DebugType=none -o $target @extra | Out-Host
     if ($LASTEXITCODE -ne 0) { throw "dotnet publish $project failed." }
 }
 

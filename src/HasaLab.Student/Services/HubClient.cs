@@ -99,6 +99,12 @@ public sealed class HubClient : IAsyncDisposable
     public event Action<WorkReturnedNotice>? WorkReturned;
     /// <summary>FR-T-35: the teacher answered a clarification request about this submission.</summary>
     public event Action<long>? ClarificationAnswered;
+
+    /// <summary>§18.3: the teacher pushed an update to the lab (install it from <see cref="UpdateFeed"/>).</summary>
+    public event Action<UpdateNotice>? UpdateAvailable;
+
+    /// <summary>The Hub's update feed, <c>http://{hub}/update/</c>, once connected.</summary>
+    public Uri? UpdateFeed => BaseAddress is null ? null : new Uri(BaseAddress, LabUpdateRoutes.Feed);
     /// <summary>After a reconnect the session was joined again; carries fresh standings (and any verdicts missed meanwhile).</summary>
     public event Action<JoinSessionResult>? SessionRejoined;
 
@@ -254,6 +260,7 @@ public sealed class HubClient : IAsyncDisposable
         connection.On<VerdictReport>(nameof(ILabHubClient.VerdictReady), r => VerdictReady?.Invoke(r));
         connection.On<WorkReturnedNotice>(nameof(ILabHubClient.WorkReturned), n => WorkReturned?.Invoke(n));
         connection.On<long>(nameof(ILabHubClient.ClarificationAnswered), id => ClarificationAnswered?.Invoke(id));
+        connection.On<UpdateNotice>(nameof(ILabHubClient.UpdateAvailable), n => UpdateAvailable?.Invoke(n));
         connection.On<string>(nameof(ILabHubClient.SignedOutElsewhere), machine =>
         {
             _signedOutElsewhere = true;

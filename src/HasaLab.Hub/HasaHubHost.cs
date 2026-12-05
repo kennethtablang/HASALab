@@ -64,6 +64,7 @@ public static class HasaHubHost
         services.AddScoped<HasaLab.Hub.Teaching.AnalyticsService>();
         services.AddScoped<HasaLab.Hub.Teaching.RubricService>();
         services.AddScoped<HasaLab.Hub.Teaching.ReviewService>();
+        services.AddScoped<HasaLab.Hub.Teaching.LabUpdateService>();
         services.AddSingleton<EvaluationService>();
         services.AddHostedService(sp => sp.GetRequiredService<EvaluationService>());
 

@@ -6,6 +6,8 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using HasaLab.Core.Languages;
 using HasaLab.Core.Updates;
+using HasaLab.Guard;
+using HasaLab.Protocol;
 using HasaLab.Judge;
 using HasaLab.Mentor;
 using HasaLab.Student.Services;
@@ -58,6 +60,17 @@ public sealed partial class AboutViewModel : ObservableObject
 
     /// <summary>Asks the window to close so the installer can replace the app's files.</summary>
     public event Action? ShutdownRequested;
+
+    /// <summary>
+    /// Asks HASA Guard to install the update at the given http(s) feed (lab PCs, where HASA Student can't replace its
+    /// own files). Returns false when HASA Guard isn't running. Its answers come back through <see cref="OnGuardUpdateEvent"/>.
+    /// </summary>
+    public Func<string, Task<bool>>? InstallThroughGuard { get; set; }
+
+    /// <summary>The connected HASA Hub's update feed, used for updates the teacher pushes.</summary>
+    public Func<string?>? HubFeed { get; set; }
+
+    private CancellationTokenSource? _guardWait;
 
     /// <summary>Raised when a background check finds a newer version (the shell shows a banner).</summary>
     public event Action<UpdateManifest>? UpdateFound;
@@ -180,6 +193,12 @@ public sealed partial class AboutViewModel : ObservableObject
     private async Task InstallUpdateAsync()
     {
         if (_available is not { } manifest) return;
+        if (!UpdateService.CanUpdateItself && InstallThroughGuard is not null)
+        {
+            // Program Files: HASA Guard installs it (it checks the signature itself), from the feed it can use.
+            var feed = UpdateService.IsWebFeed(_updates.Feed) ? _updates.Feed : HubFeed?.Invoke();
+            if (feed is not null && await TryGuardInstallAsync(feed, manifest.Version)) return;
+        }
         IsBusy = true;
         IsDownloading = true;
         UpdateFailed = false;
@@ -204,6 +223,111 @@ public sealed partial class AboutViewModel : ObservableObject
         {
             IsDownloading = false;
             IsBusy = false;
+        }
+    }
+
+    /// <summary>
+    /// §18.3: the teacher pushed an update to the lab. Lab PCs have HASA Guard install it from the Hub's feed; a copy
+    /// HASA Student can update itself downloads and installs it as usual. Never during a session.
+    /// </summary>
+    public async Task InstallPushedAsync(UpdateNotice notice)
+    {
+        if (IsSessionRunning || IsBusy || HubFeed?.Invoke() is not { } feed) return;
+        if (!IsNewer(notice.Version)) return;   // already this version or newer
+        IsOpen = true;
+        if (!UpdateService.CanUpdateItself)
+        {
+            if (InstallThroughGuard is null || !await TryGuardInstallAsync(feed, notice.Version))
+            {
+                UpdateFailed = true;
+                UpdateStatus = $"Your teacher sent version {notice.Version}, but HASA Guard isn't running on this PC to install it. Ask the technician.";
+            }
+            return;
+        }
+        var lab = new UpdateService(() => feed);
+        IsBusy = true;
+        IsDownloading = true;
+        UpdateFailed = false;
+        DownloadProgress = 0;
+        UpdateStatus = $"Your teacher sent version {notice.Version}. Downloading…";
+        try
+        {
+            var check = await lab.CheckAsync();
+            if (check is not { Status: UpdateCheckStatus.Available, Manifest: { } manifest })
+            {
+                UpdateFailed = check.Status == UpdateCheckStatus.Failed;
+                UpdateStatus = check.Status == UpdateCheckStatus.Failed ? $"Couldn't get the update from your teacher's PC: {check.Error}" : $"You're up to date (version {AppVersion}).";
+                return;
+            }
+            var package = await lab.DownloadAsync(manifest, new Progress<double>(p => DownloadProgress = p));
+            UpdateStatus = "Installing… HASA Student will restart.";
+            UpdateService.StartInstall(package);
+            ShutdownRequested?.Invoke();
+        }
+        catch (Exception e) when (e is IOException or InvalidDataException or HttpRequestException
+                                       or UnauthorizedAccessException or System.ComponentModel.Win32Exception or InvalidOperationException)
+        {
+            UpdateFailed = true;
+            UpdateStatus = $"The update couldn't be installed: {e.Message}";
+        }
+        finally
+        {
+            IsDownloading = false;
+            IsBusy = false;
+        }
+    }
+
+    private static bool IsNewer(string version)
+    {
+        try
+        {
+            return UpdateManifest.Normalize(UpdateManifest.ParseVersion(version)) > UpdateManifest.Normalize(UpdateService.CurrentVersion);
+        }
+        catch (FormatException)
+        {
+            return false;
+        }
+    }
+
+    private async Task<bool> TryGuardInstallAsync(string feed, string version)
+    {
+        IsBusy = true;
+        UpdateFailed = false;
+        UpdateStatus = $"Asking HASA Guard to install version {version}…";
+        if (!await InstallThroughGuard!(feed))
+        {
+            IsBusy = false;
+            return false;
+        }
+        // If HASA Guard never answers, don't stay busy forever.
+        _guardWait?.Cancel();
+        var wait = _guardWait = new CancellationTokenSource();
+        _ = Task.Delay(TimeSpan.FromMinutes(15), wait.Token).ContinueWith(t =>
+        {
+            if (t.IsCompletedSuccessfully && IsBusy) { IsBusy = false; UpdateFailed = true; UpdateStatus = "HASA Guard didn't finish the update. Try again later."; }
+        }, TaskScheduler.FromCurrentSynchronizationContext());
+        return true;
+    }
+
+    /// <summary>HASA Guard's progress on an install it was asked for (on the UI thread).</summary>
+    public void OnGuardUpdateEvent(GuardEvent e)
+    {
+        switch (e.Kind)
+        {
+            case GuardEventKind.UpdateProgress:
+                UpdateStatus = e.Message ?? UpdateStatus;
+                break;
+            case GuardEventKind.UpdateReady:
+                _guardWait?.Cancel();
+                UpdateStatus = $"Installing version {e.Message}… HASA Student will restart.";
+                ShutdownRequested?.Invoke();   // HASA Guard replaces the files once this window has closed
+                break;
+            case GuardEventKind.UpdateFailed:
+                _guardWait?.Cancel();
+                IsBusy = false;
+                UpdateFailed = true;
+                UpdateStatus = e.Message ?? "The update couldn't be installed.";
+                break;
         }
     }
 
