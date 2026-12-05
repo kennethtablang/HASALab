@@ -1,4 +1,4 @@
-using System.IO;
+﻿using System.IO;
 using System.Windows.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -8,7 +8,7 @@ namespace HasaLab.Teacher.ViewModels;
 
 public enum ShellScreen { Setup, SignIn, Main }
 
-public enum ConsolePage { Session, Sections, Activities, Problems, Results, Inbox, Ai, Updates }
+public enum ConsolePage { Session, Sections, Activities, Problems, Results, Inbox, Ai, Updates, Lab }
 
 /// <summary>HASA Console's window: first-run setup → sign-in → the pages, with the embedded Hub running underneath.</summary>
 public sealed partial class ShellViewModel : ObservableObject
@@ -56,6 +56,7 @@ public sealed partial class ShellViewModel : ObservableObject
     public AiPageViewModel? AiPage { get; private set; }
     public InboxPageViewModel? InboxPage { get; private set; }
     public UpdatesPageViewModel? UpdatesPage { get; private set; }
+    public LabPageViewModel? LabPage { get; private set; }
 
     /// <summary>"Inbox", with the number of unanswered questions (FR-T-35).</summary>
     [ObservableProperty] public partial string InboxLabel { get; set; } = "Inbox";
@@ -70,6 +71,7 @@ public sealed partial class ShellViewModel : ObservableObject
         ConsolePage.Ai => AiPage,
         ConsolePage.Inbox => InboxPage,
         ConsolePage.Updates => UpdatesPage,
+        ConsolePage.Lab => LabPage,
         _ => null,
     };
 
@@ -105,6 +107,13 @@ public sealed partial class ShellViewModel : ObservableObject
         AiPage = new AiPageViewModel(_host, teacher);
         InboxPage = new InboxPageViewModel(_host, teacher);
         UpdatesPage = new UpdatesPageViewModel(_host) { PickFolder = () => PickFolder?.Invoke() };
+        LabPage = new LabPageViewModel(_host, teacher);
+        LabPage.DifficultiesChanged += () =>
+        {
+            ProblemsPage.ForgetOptions();
+            _ = ProblemsPage.LoadAsync();
+            _ = ActivitiesPage.ReloadBankAsync();
+        };
         InboxPage.UnansweredChanged += n => InboxLabel = n > 0 ? $"Inbox ({n})" : "Inbox";
         _host.Events.ClarificationRequested += id =>
         {
@@ -136,6 +145,7 @@ public sealed partial class ShellViewModel : ObservableObject
             case ConsolePage.Ai when AiPage is not null: await AiPage.LoadAsync(); break;
             case ConsolePage.Inbox when InboxPage is not null: await InboxPage.LoadAsync(); break;
             case ConsolePage.Updates when UpdatesPage is not null: await UpdatesPage.LoadAsync(); break;
+            case ConsolePage.Lab when LabPage is not null: await LabPage.LoadAsync(); break;
             case ConsolePage.Activities when ActivitiesPage is not null: await ActivitiesPage.LoadRubricsAsync(); break;
         }
     }

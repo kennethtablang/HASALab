@@ -1,4 +1,4 @@
-<Window x:Class="HasaLab.Teacher.MainWindow"
+﻿<Window x:Class="HasaLab.Teacher.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
@@ -24,6 +24,7 @@
         <DataTemplate DataType="{x:Type vm:AiPageViewModel}"><v:AiView /></DataTemplate>
         <DataTemplate DataType="{x:Type vm:InboxPageViewModel}"><v:InboxView /></DataTemplate>
         <DataTemplate DataType="{x:Type vm:UpdatesPageViewModel}"><v:UpdatesView /></DataTemplate>
+        <DataTemplate DataType="{x:Type vm:LabPageViewModel}"><v:LabView /></DataTemplate>
     </Window.Resources>
 
     <Grid x:Name="RootGrid">
@@ -64,6 +65,9 @@
                         <Button Style="{StaticResource NavButton}" Content="Updates" AutomationProperties.AutomationId="NavUpdates"
                                 Tag="{Binding Page, Converter={StaticResource Equals}, ConverterParameter=Updates}"
                                 Command="{Binding NavigateCommand}" CommandParameter="{x:Static vm:ConsolePage.Updates}" />
+                        <Button Style="{StaticResource NavButton}" Content="Lab" AutomationProperties.AutomationId="NavLab"
+                                Tag="{Binding Page, Converter={StaticResource Equals}, ConverterParameter=Lab}"
+                                Command="{Binding NavigateCommand}" CommandParameter="{x:Static vm:ConsolePage.Lab}" />
                     </StackPanel>
                 </StackPanel>
 

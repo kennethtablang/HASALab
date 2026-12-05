@@ -1,4 +1,4 @@
-using HasaLab.Core.Entities;
+﻿using HasaLab.Core.Entities;
 using HasaLab.Core.Enums;
 using HasaLab.Data;
 using HasaLab.Hub.Accounts;
@@ -293,6 +293,7 @@ public sealed class SessionService(HasaLabDbContext db, IHubContext<LabHub, ILab
                 ap.Points, ap.SortOrder, ap.AllowedLanguagesMask,
                 ap.Problem.ProblemId, ap.Problem.Title, ap.Problem.StatementMarkdown, TopicCode = ap.Problem.Topic.Code,
                 TopicTitle = ap.Problem.Topic.Title, ap.Problem.DifficultyId, ap.Problem.ProblemType, ap.Problem.TimeLimitMs, ap.Problem.MemoryLimitMb,
+                DifficultyName = ap.Problem.Difficulty.Name, DifficultyColor = ap.Problem.Difficulty.ColorHex,
                 Samples = ap.Problem.TestCases.Where(t => t.IsSample).OrderBy(t => t.SortOrder)
                     .Select(t => new StudentSample(t.Input, t.ExpectedOutput, t.CompareMode)).ToList(),
                 Languages = ap.Problem.Languages
@@ -306,7 +307,7 @@ public sealed class SessionService(HasaLabDbContext db, IHubContext<LabHub, ILab
             var link = new ActivityProblem { AllowedLanguagesMask = r.AllowedLanguagesMask };
             return new StudentProblem(r.ProblemId, r.Title, r.StatementMarkdown, r.TopicCode, r.TopicTitle, r.DifficultyId, r.ProblemType,
                 r.TimeLimitMs, r.MemoryLimitMb, r.Points, r.SortOrder, r.Samples,
-                r.Languages.Where(l => link.AllowsLanguage(l.Language)).OrderBy(l => l.Language).ToList());
+                r.Languages.Where(l => link.AllowsLanguage(l.Language)).OrderBy(l => l.Language).ToList(), r.DifficultyName, r.DifficultyColor);
         }).ToList();
     }
 

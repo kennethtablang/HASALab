@@ -1,4 +1,4 @@
-using System.Collections.ObjectModel;
+﻿using System.Collections.ObjectModel;
 using System.Windows.Media;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -183,8 +183,8 @@ public sealed partial class WorkspaceViewModel : ObservableObject
     public static LanguageId? PreferredLanguage { get; set; }
 
     public ProblemModel Problem { get; }
-    public string DifficultyName => Difficulties.Name(Problem.Difficulty);
-    public string DifficultyColor => Difficulties.ColorHex(Problem.Difficulty);
+    public string DifficultyName => Problem.DifficultyName;
+    public string DifficultyColor => Problem.DifficultyColor;
     public string TopicLabel => string.IsNullOrEmpty(Problem.TopicTitle) ? Problem.TopicCode : $"{Problem.TopicCode} · {Problem.TopicTitle}";
     public string HarnessNote => "Write the classes/functions described. A hidden test program uses them; you don't write main or read input.";
 

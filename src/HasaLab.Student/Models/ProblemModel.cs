@@ -1,4 +1,4 @@
-using HasaLab.Core.Content;
+﻿using HasaLab.Core.Content;
 using HasaLab.Core.Enums;
 using HasaLab.Core.Models;
 
@@ -31,6 +31,13 @@ public sealed record ProblemModel(
     IReadOnlyDictionary<LanguageId, string>? Templates = null,
     IReadOnlyDictionary<LanguageId, IReadOnlyDictionary<int, string>>? BlankHints = null)
 {
+    /// <summary>The lab's name and colour for the difficulty (FR-T-03a, sent by HASA Hub); null in practice.</summary>
+    public string? LabDifficultyName { get; init; }
+    public string? LabDifficultyColor { get; init; }
+
+    public string DifficultyName => LabDifficultyName ?? Difficulties.Name(Difficulty);
+    public string DifficultyColor => LabDifficultyColor ?? Difficulties.ColorHex(Difficulty);
+
     public bool UsesHarness => Harnesses is { Count: > 0 };
 
     /// <summary>The fill-in template for a language (§6.2), or null when the student writes the code.</summary>
@@ -112,13 +119,20 @@ public static class SessionProblems
             Type: p.Type,
             Templates: templates.Count > 0 ? templates : null,
             BlankHints: p.Languages.Where(l => l.Blanks is { Count: > 0 }).ToDictionary(l => l.Language,
-                l => (IReadOnlyDictionary<int, string>)l.Blanks!.ToDictionary(b => b.No, b => b.Hint)));
+                l => (IReadOnlyDictionary<int, string>)l.Blanks!.ToDictionary(b => b.No, b => b.Hint)))
+        {
+            LabDifficultyName = string.IsNullOrWhiteSpace(p.DifficultyName) ? null : p.DifficultyName,
+            LabDifficultyColor = Difficulties.IsColor(p.DifficultyColor) ? p.DifficultyColor : null,
+        };
     }
 }
 
 /// <summary>Display settings for the eight difficulty levels (§6.5 defaults).</summary>
 public static class Difficulties
 {
+    public static bool IsColor(string? hex) =>
+        hex is { Length: 7 } && hex[0] == '#' && hex.Skip(1).All(Uri.IsHexDigit);
+
     public static string Name(DifficultyLevel d) => d switch
     {
         DifficultyLevel.SuperEasy => "Super Easy",

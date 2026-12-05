@@ -1,4 +1,4 @@
-using HasaLab.Core.Enums;
+﻿using HasaLab.Core.Enums;
 
 namespace HasaLab.Protocol;
 
@@ -220,7 +220,9 @@ public sealed record StudentProblem(
     decimal Points,
     int SortOrder,
     IReadOnlyList<StudentSample> Samples,
-    IReadOnlyList<StudentProblemLanguage> Languages);
+    IReadOnlyList<StudentProblemLanguage> Languages,
+    string? DifficultyName = null,
+    string? DifficultyColor = null);
 
 public sealed record StudentSample(string Input, string? ExpectedOutput, CompareMode CompareMode);
 

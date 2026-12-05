@@ -1,4 +1,4 @@
-using CommunityToolkit.Mvvm.ComponentModel;
+﻿using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using HasaLab.Core.Enums;
 using HasaLab.Data;
@@ -18,7 +18,18 @@ public sealed partial class SignInViewModel(ConsoleHost host) : PageViewModel
     [ObservableProperty] public partial string Password { get; set; } = "";
 
     /// <summary>The account must choose a new password before continuing (§3.3).</summary>
-    [ObservableProperty] public partial bool MustChangePassword { get; set; }
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(ShowSignInForm))] public partial bool MustChangePassword { get; set; }
+
+    /// <summary>A co-instructor creating their account with a Teacher Invite Code (§3.2).</summary>
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(ShowSignInForm))] public partial bool IsRegistering { get; set; }
+
+    public bool ShowSignInForm => !MustChangePassword && !IsRegistering;
+
+    [ObservableProperty] public partial string InviteCode { get; set; } = "";
+    [ObservableProperty] public partial string FullName { get; set; } = "";
+    [ObservableProperty] public partial string NewUsername { get; set; } = "";
+    [ObservableProperty] public partial string RegisterPassword { get; set; } = "";
+    [ObservableProperty] public partial string RegisterConfirm { get; set; } = "";
     [ObservableProperty] public partial string NewPassword { get; set; } = "";
     [ObservableProperty] public partial string ConfirmPassword { get; set; } = "";
 
@@ -79,6 +90,49 @@ public sealed partial class SignInViewModel(ConsoleHost host) : PageViewModel
         }
         if (await RunAsync(() => host.RunAsync<AccountService>(a => a.ChangePasswordAsync(_pending.UserId, new ChangePasswordRequest(Password, NewPassword)))))
             Finish(_pending);
+    }
+
+    [RelayCommand]
+    private void ShowRegister()
+    {
+        Error = Notice = null;
+        IsRegistering = true;
+    }
+
+    [RelayCommand]
+    private void ShowSignIn()
+    {
+        Error = Notice = null;
+        IsRegistering = false;
+        RegisterPassword = RegisterConfirm = "";
+    }
+
+    [RelayCommand]
+    private async Task RegisterAsync()
+    {
+        if (string.IsNullOrWhiteSpace(InviteCode) || string.IsNullOrWhiteSpace(FullName) || string.IsNullOrWhiteSpace(NewUsername))
+        {
+            Error = "Enter the invite code, your full name and a username.";
+            return;
+        }
+        if (PasswordRules.Problem(RegisterPassword) is { } weak)
+        {
+            Error = weak;
+            return;
+        }
+        if (RegisterPassword != RegisterConfirm)
+        {
+            Error = "The passwords don't match.";
+            return;
+        }
+        Core.Entities.Teacher? created = null;
+        var username = NewUsername.Trim();
+        if (!await RunAsync(async () => created = await host.RunAsync<AccountService, Core.Entities.Teacher>(a =>
+                a.RegisterTeacherAsync(InviteCode, username, FullName.Trim(), RegisterPassword))))
+            return;
+        IsRegistering = false;
+        InviteCode = FullName = NewUsername = RegisterPassword = RegisterConfirm = "";
+        Finish(new TeacherContext(created!.TeacherId, created.UserId, created.FullName, username));
     }
 
     [RelayCommand]

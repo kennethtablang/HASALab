@@ -1,4 +1,4 @@
-using HasaLab.Core.Content;
+﻿using HasaLab.Core.Content;
 using HasaLab.Core.Entities;
 using HasaLab.Core.Enums;
 using HasaLab.Core.Languages;
@@ -89,6 +89,39 @@ public sealed class ProblemEditor(HasaLabDbContext db, ProblemCatalog catalog, T
         await db.Difficulties.AsNoTracking().OrderBy(d => d.DifficultyId)
             .Select(d => new DifficultyOption(d.DifficultyId, d.Name, d.ColorHex, d.DefaultPoints, d.DefaultTimeLimitMs))
             .ToListAsync(ct);
+
+    /// <summary>
+    /// FR-T-03a: the lab's difficulty levels (name, colour, default points, default time limit). Lab-wide, like the
+    /// problem bank. Defaults apply to problems created and added to activities from now on; existing problems and
+    /// activities keep their own time limits and points.
+    /// </summary>
+    public async Task SaveDifficultiesAsync(IReadOnlyList<DifficultyOption> levels, CancellationToken ct = default)
+    {
+        var rows = await db.Difficulties.ToDictionaryAsync(d => d.DifficultyId, ct);
+        if (levels.Count != rows.Count || levels.Select(l => l.Level).Distinct().Count() != rows.Count || levels.Any(l => !rows.ContainsKey(l.Level)))
+            throw Invalid("Every difficulty level must be saved together.");
+        var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var level in levels)
+        {
+            var name = (level.Name ?? "").Trim();
+            if (name.Length is 0 or > 30) throw Invalid($"Level {(byte)level.Level} needs a name of 1 to 30 characters.");
+            if (!names.Add(name)) throw Invalid($"Two levels are called \"{name}\".");
+            if (!IsColor(level.ColorHex)) throw Invalid($"\"{name}\": the colour must look like #22C55E.");
+            if (level.DefaultPoints is < 0 or > 999.99m) throw Invalid($"\"{name}\": default points must be 0 to 999.99.");
+            if (level.DefaultTimeLimitMs is < 100 or > 20000) throw Invalid($"\"{name}\": the default time limit must be 100 to 20000 ms.");
+        }
+        foreach (var level in levels)
+        {
+            var row = rows[level.Level];
+            row.Name = level.Name!.Trim();
+            row.ColorHex = level.ColorHex.ToUpperInvariant();
+            row.DefaultPoints = Math.Round(level.DefaultPoints, 2);
+            row.DefaultTimeLimitMs = level.DefaultTimeLimitMs;
+        }
+        await db.SaveChangesAsync(ct);
+    }
+
+    private static bool IsColor(string? hex) => hex is { Length: 7 } && hex[0] == '#' && hex.Skip(1).All(Uri.IsHexDigit);
 
     public async Task<ProblemDraft> GetAsync(int teacherId, int problemId, CancellationToken ct = default)
     {

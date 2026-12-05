@@ -1,4 +1,4 @@
-using System.ComponentModel;
+﻿using System.ComponentModel;
 using System.Windows.Data;
 using CommunityToolkit.Mvvm.ComponentModel;
 using HasaLab.Core.Content;
@@ -17,8 +17,8 @@ public sealed partial class ProblemRowViewModel(ProblemModel problem, string mod
     public string Title => Problem.Title;
     public string ModuleName { get; } = moduleName;
     public string TopicLabel => $"{Problem.TopicCode} · {Problem.TopicTitle}";
-    public string DifficultyName => Difficulties.Name(Problem.Difficulty);
-    public string DifficultyColor => Difficulties.ColorHex(Problem.Difficulty);
+    public string DifficultyName => Problem.DifficultyName;
+    public string DifficultyColor => Problem.DifficultyColor;
     public string LanguagesLabel => string.Join(" · ", LanguageInfo.All.Where(l => Problem.StarterCode.ContainsKey(l.Id)).Select(l => l.Id == LanguageId.JavaScript ? "JS" : l.Name));
     public string KindLabel => Problem.Type == HasaLab.Core.Enums.ProblemType.FillBlanks ? "Fill in" : Problem.UsesHarness ? "Classes" : "Program";
 

@@ -1,4 +1,4 @@
-using HasaLab.Core.Entities;
+﻿using HasaLab.Core.Entities;
 using HasaLab.Core.Enums;
 using HasaLab.Data;
 using HasaLab.Hub.Security;
@@ -22,6 +22,15 @@ public sealed record PendingRegistration(int UserId, string Username, int Studen
 public sealed record ClassListRow(string StudentNumber, string LastName, string FirstName, string? MiddleInitial);
 
 public sealed record ClassListImportResult(int Added, int Updated, int ActivatedRegistrations);
+
+/// <summary>A teacher of this lab (FR-T-27).</summary>
+public sealed record TeacherInfo(int TeacherId, string FullName, string Username, DateTime CreatedAt, AccountStatus Status);
+
+/// <summary>A Teacher Invite Code the teacher made, and what became of it.</summary>
+public sealed record TeacherInviteInfo(string Code, DateTime ExpiresAt, string? UsedBy)
+{
+    public bool IsUsed => UsedBy is not null;
+}
 
 /// <summary>
 /// Accounts (§3, FR-T-24…27): student self-registration with Section Enrollment Codes, sign-in with lockout,
@@ -181,10 +190,35 @@ public sealed class AccountService(
 
     public async Task<string> CreateTeacherInviteAsync(int teacherId, TimeSpan? validFor = null, CancellationToken ct = default)
     {
+        if (validFor is { } span && (span < TimeSpan.FromHours(1) || span > TimeSpan.FromDays(30)))
+            throw new AccountException(ErrorCodes.InvalidRequest, "An invite can last from 1 hour to 30 days.");
         var invite = new TeacherInvite { InviteCode = Codes.Generate(10), CreatedBy = teacherId, ExpiresAt = Now + (validFor ?? TimeSpan.FromDays(7)) };
         db.TeacherInvites.Add(invite);
         await db.SaveChangesAsync(ct);
         return invite.InviteCode;
+    }
+
+    public async Task<List<TeacherInfo>> TeachersAsync(CancellationToken ct = default) =>
+        await db.Teachers.AsNoTracking().OrderBy(t => t.FullName)
+            .Select(t => new TeacherInfo(t.TeacherId, t.FullName, t.User.Username, t.CreatedAt, t.User.Status))
+            .ToListAsync(ct);
+
+    /// <summary>The invites this teacher made, newest first (used ones show who used them).</summary>
+    public async Task<List<TeacherInviteInfo>> TeacherInvitesAsync(int teacherId, CancellationToken ct = default) =>
+        await db.TeacherInvites.AsNoTracking().Where(i => i.CreatedBy == teacherId)
+            .OrderByDescending(i => i.ExpiresAt)
+            .Select(i => new TeacherInviteInfo(i.InviteCode, i.ExpiresAt, i.UsedByUserId == null ? null
+                : db.Teachers.Where(t => t.UserId == i.UsedByUserId).Select(t => t.FullName + " (" + t.User.Username + ")").FirstOrDefault()))
+            .ToListAsync(ct);
+
+    /// <summary>Withdraws an unused invite; only the teacher who made it can.</summary>
+    public async Task RevokeTeacherInviteAsync(int teacherId, string code, CancellationToken ct = default)
+    {
+        var invite = await db.TeacherInvites.SingleOrDefaultAsync(i => i.InviteCode == code && i.CreatedBy == teacherId, ct)
+                     ?? throw new AccountException(ErrorCodes.NotFound, "That invite was not found.", 404);
+        if (invite.UsedByUserId is not null) throw new AccountException(ErrorCodes.InvalidRequest, "That invite was already used.");
+        db.TeacherInvites.Remove(invite);
+        await db.SaveChangesAsync(ct);
     }
 
     public async Task<Teacher> RegisterTeacherAsync(string inviteCode, string username, string fullName, string password, CancellationToken ct = default)

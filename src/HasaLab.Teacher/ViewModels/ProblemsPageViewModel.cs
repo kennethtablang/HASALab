@@ -1,4 +1,4 @@
-using System.Collections.ObjectModel;
+﻿using System.Collections.ObjectModel;
 using System.IO;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -351,6 +351,9 @@ public sealed partial class ProblemsPageViewModel(ConsoleHost host, TeacherConte
         Notice = $"Deleted \"{problem.Title}\".";
         Changed?.Invoke();
     }
+
+    /// <summary>The difficulty levels changed on the Lab page (FR-T-03a): read them again when next needed.</summary>
+    public void ForgetOptions() => _difficulties = null;
 
     private async Task<bool> EnsureOptionsAsync()
     {
