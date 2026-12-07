@@ -1,4 +1,4 @@
-using HasaLab.Core.Entities;
+﻿using HasaLab.Core.Entities;
 using HasaLab.Core.Enums;
 using HasaLab.Data;
 using HasaLab.Hub.Accounts;
@@ -239,10 +239,30 @@ public class EvaluationTests(HubFixture hub) : IAsyncLifetime
     {
         hub.RequireHub();
         await SaveSettingsAsync(new AiSettings());   // trigger: after the session
-        var (teacher, session, _) = await FinishedSessionAsync("EV5", end: true);
+        var (teacher, session, primes) = await FinishedSessionAsync("EV5", end: true);
         for (var i = 0; i < 50 && (await Service.ProgressAsync(teacher.TeacherId, session.LabSessionId)).Rows.Count < 2; i++)
             await Task.Delay(100, TestContext.Current.CancellationToken);
         await DrainAsync(teacher.TeacherId, session.LabSessionId);
         Assert.Equal(2, (await Service.ProgressAsync(teacher.TeacherId, session.LabSessionId)).Drafted);
+
+        // Ben's last code, sent when the session ended (FR-T-17), is judged after the queue was built: it's queued when judged.
+        var late = await hub.WithAccountsAsync(async (_, db) =>
+        {
+            var seat = await db.SessionStudents.Where(s => s.LabSessionId == session.LabSessionId).OrderByDescending(s => s.SessionStudentId).FirstAsync();
+            var sub = new Submission
+            {
+                SessionStudentId = seat.SessionStudentId, ProblemId = primes, LanguageId = LanguageId.Python, Verdict = Verdict.WrongAnswer, Score = 8,
+                SubmittedAt = DateTime.UtcNow, SourceCode = "print(2, 3)",
+            };
+            db.Submissions.Add(sub);
+            await db.SaveChangesAsync();
+            return (sub.SubmissionId, seat.SessionStudentId);
+        });
+        hub.Services.GetRequiredService<LabEvents>().RaiseSubmissionJudged(
+            new JudgedInfo(session.LabSessionId, late.SessionStudentId, "Reyes, Ben", primes, "Primes", Verdict.WrongAnswer, 8, 20));
+        for (var i = 0; i < 50 && !await hub.WithAccountsAsync((_, db) => db.AiEvaluations.AnyAsync(e => e.SubmissionId == late.SubmissionId)); i++)
+            await Task.Delay(100, TestContext.Current.CancellationToken);
+        await DrainAsync(teacher.TeacherId, session.LabSessionId);
+        Assert.Equal(3, (await Service.ProgressAsync(teacher.TeacherId, session.LabSessionId)).Drafted);
     }
 }

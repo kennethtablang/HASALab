@@ -1,4 +1,4 @@
-using System.Net;
+﻿using System.Net;
 using HasaLab.Core.Entities;
 using HasaLab.Core.Enums;
 using HasaLab.Hub.Accounts;
@@ -340,6 +340,43 @@ public class ReviewTests(HubFixture hub) : IAsyncLifetime
         Assert.Equal((20m, 20m, (decimal?)null, false), (mine.FinalScore, mine.MaxScore, mine.QualityPoints, mine.AiAssisted));
         Assert.Contains("final submission", (await Assert.ThrowsAsync<AccountException>(() =>
             Use(r => r.ReturnAsync(t, s.Session.LabSessionId, [s.AnaPrimes - 1], approveAll: false, Ct)))).Message);   // the wrong try isn't a final
+    }
+
+    [Fact]
+    public async Task A_regenerated_draft_must_be_approved_again_and_nothing_returns_while_judging()
+    {
+        hub.RequireHub();
+        var s = await SessionAsync("RV9");
+        var t = s.Teacher.TeacherId;
+        var open = await Use(r => r.OpenAsync(t, s.AnaPrimes, Ct));
+        await Use(r => r.SaveAsync(t, DraftOf(open) with { TeacherComment = "Approved before Regenerate." }, approve: true, Ct));
+
+        // Regenerate: the newer AI draft is what HASA Console shows, so the old approval no longer stands.
+        await Evaluations.QueueAsync(t, s.Session.LabSessionId, [open.Row.SessionStudentId], regenerate: true, Ct);
+        await DrainAsync();
+        var again = await Use(r => r.OpenAsync(t, s.AnaPrimes, Ct));
+        Assert.Equal((ReviewState.Draft, true), (again.Row.State, again.ReplacedByNewAi));
+        Assert.Equal(new ReturnResult(0, 0, 1), await Use(r => r.ReturnAsync(t, s.Session.LabSessionId, [s.AnaPrimes], approveAll: false, Ct)));
+
+        // A rubric a review was graded with is kept.
+        var rubric = await hub.WithServiceAsync<RubricService, int>(r => r.SaveAsync(t, new RubricDraft(null, "Kept", 1, [new("Naming", "Clear names.", 4)])));
+        await hub.WithAccountsAsync(async (_, db) =>
+            await db.SubmissionReviews.Where(r => r.SubmissionId == s.AnaPrimes).ExecuteUpdateAsync(u => u.SetProperty(r => r.RubricId, rubric), Ct));
+        Assert.Contains("kept for the record", (await Assert.ThrowsAsync<AccountException>(() =>
+            hub.WithServiceAsync<RubricService, bool>(async r => { await r.DeleteAsync(t, rubric); return true; }))).Message);
+
+        // A submission still being judged (e.g. a last-code submission sent as the session ended) may become a final.
+        await hub.WithAccountsAsync(async (_, db) =>
+        {
+            var seat = await db.Submissions.Where(x => x.SubmissionId == s.BenPrimes).Select(x => x.SessionStudentId).SingleAsync(Ct);
+            db.Submissions.Add(new Submission
+            {
+                SessionStudentId = seat, ProblemId = open.Row.ProblemId, LanguageId = LanguageId.Python, Verdict = Verdict.Pending, SubmittedAt = DateTime.UtcNow, SourceCode = "print(2)",
+            });
+            return await db.SaveChangesAsync(Ct);
+        });
+        Assert.Contains("still being judged", (await Assert.ThrowsAsync<AccountException>(() =>
+            Use(r => r.ReturnAsync(t, s.Session.LabSessionId, null, approveAll: true, Ct)))).Message);
     }
 
     [Fact]

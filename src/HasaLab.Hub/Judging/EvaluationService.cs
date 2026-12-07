@@ -1,4 +1,4 @@
-using System.Diagnostics;
+﻿using System.Diagnostics;
 using System.Text.Json;
 using HasaLab.Core.Entities;
 using HasaLab.Core.Enums;
@@ -84,11 +84,22 @@ public sealed class EvaluationService(
         if ((await AiSettings.LoadAsync(db)).Trigger == EvaluationTrigger.AfterSession) await QueueCoreAsync(db, labSessionId, null, regenerate: false);
     });
 
+    /// <summary>
+    /// OnAccepted: each accepted submission. AfterSession: a student's last code, sent when the session ended (FR-T-17),
+    /// is judged after <see cref="OnSessionEnded"/> built the queue, so it's queued when it's judged.
+    /// </summary>
     private void OnJudged(JudgedInfo info) => _ = Safely(async () =>
     {
-        if (info.Verdict != Verdict.Accepted) return;
+        if (info.Verdict is Verdict.Pending or Verdict.SystemError) return;
         await using var db = await dbFactory.CreateDbContextAsync();
-        if ((await AiSettings.LoadAsync(db)).Trigger == EvaluationTrigger.OnAccepted) await QueueCoreAsync(db, info.LabSessionId, [info.SessionStudentId], regenerate: false);
+        var trigger = (await AiSettings.LoadAsync(db)).Trigger;
+        var queue = trigger switch
+        {
+            EvaluationTrigger.OnAccepted => info.Verdict == Verdict.Accepted,
+            EvaluationTrigger.AfterSession => await db.LabSessions.AnyAsync(s => s.LabSessionId == info.LabSessionId && s.Status == LabSessionStatus.Ended),
+            _ => false,
+        };
+        if (queue) await QueueCoreAsync(db, info.LabSessionId, [info.SessionStudentId], regenerate: false, problemId: info.ProblemId);
     });
 
     /// <summary>Runs off the raiser's thread (judging, ending a session), so other listeners aren't held up.</summary>
@@ -109,13 +120,15 @@ public sealed class EvaluationService(
         return await QueueCoreAsync(db, labSessionId, sessionStudentIds, regenerate, ct);
     }
 
-    private async Task<int> QueueCoreAsync(HasaLabDbContext db, int labSessionId, IReadOnlyCollection<int>? seats, bool regenerate, CancellationToken ct = default)
+    private async Task<int> QueueCoreAsync(HasaLabDbContext db, int labSessionId, IReadOnlyCollection<int>? seats, bool regenerate, CancellationToken ct = default,
+        int? problemId = null)
     {
         var session = await db.LabSessions.Where(s => s.LabSessionId == labSessionId).Select(s => new { s.ActivityId }).SingleAsync(ct);
         var subs = await db.Submissions
             .Where(s => s.SessionStudent.LabSessionId == labSessionId && s.Verdict != Verdict.Pending && s.Verdict != Verdict.SystemError
                         && s.Problem.ProblemType != ProblemType.FillBlanks)
             .Where(s => seats == null || seats.Contains(s.SessionStudentId))
+            .Where(s => problemId == null || s.ProblemId == problemId)
             .Select(s => new { s.SubmissionId, s.SessionStudentId, s.ProblemId, s.Score })
             .ToListAsync(ct);
         var finals = subs.GroupBy(s => (s.SessionStudentId, s.ProblemId))
@@ -248,11 +261,12 @@ public sealed class EvaluationService(
         var sessionId = await db.Submissions.Where(s => s.SubmissionId == job.SubmissionId).Select(s => s.SessionStudent.LabSessionId).SingleAsync(ct);
         Changed?.Invoke(sessionId);
 
-        var (request, passedAny, criteria) = await BuildRequestAsync(db, job, settings, ct);
-        var router = RouterFactory(settings.ToMentorSettings());
         var watch = Stopwatch.StartNew();
         try
         {
+            // Inside the try: a job that can't even be prepared ends Failed, not stuck in Running.
+            var (request, passedAny, criteria) = await BuildRequestAsync(db, job, settings, ct);
+            var router = RouterFactory(settings.ToMentorSettings());
             if (!router.IsConfigured) throw new MentorUnavailableException("No AI is set up (check the AI settings).");
             var result = await router.EvaluateAsync(request, ct);
             await SaveResultAsync(db, job, result, criteria, passedAny, settings, (int)watch.ElapsedMilliseconds, router, ct);
@@ -331,7 +345,10 @@ public sealed class EvaluationService(
                 AiEvaluationId = job.AiEvaluationId, StartLine = line.StartLine, EndLine = line.EndLine, Comment = line.Comment,
                 Severity = line.Severity switch { LineSeverity.Warning => LineCommentSeverity.Warning, LineSeverity.Suggestion => LineCommentSeverity.Suggestion, _ => LineCommentSeverity.Info },
             });
-        await Task.CompletedTask;
+        // After Regenerate, HASA Console shows this newer draft instead of the version the teacher approved, so that
+        // approval no longer matches what's shown: it must be approved again before it's returned (FR-T-31/32).
+        await db.SubmissionReviews.Where(r => r.SubmissionId == job.SubmissionId && r.Status == ReviewStatus.Approved)
+            .ExecuteUpdateAsync(u => u.SetProperty(r => r.Status, ReviewStatus.Draft), ct);
     }
 
     /// <summary>Rows for the evaluations matching <paramref name="filter"/> (filtered before projecting, so EF can translate it).</summary>

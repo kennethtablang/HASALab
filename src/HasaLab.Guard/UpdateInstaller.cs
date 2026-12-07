@@ -1,4 +1,4 @@
-using System.IO.Compression;
+﻿using System.IO.Compression;
 using System.Net.Http;
 using System.Reflection.Metadata;
 using System.Reflection.PortableExecutable;
@@ -142,6 +142,14 @@ public sealed class UpdateInstaller(UpdateInstallerOptions options, IUpdateDownl
             Fail("The update couldn't be installed: " + Describe(e), retryable: true);
             return false;
         }
+        catch (Exception e) when (e is not OperationCanceledException)
+        {
+            // Anything else (a signed but incomplete manifest, a process that can't be inspected…) still ends the request
+            // with an answer, and with the retry pause, rather than vanishing in the background task.
+            log($"Update failed unexpectedly: {e}");
+            Fail("The update couldn't be installed because of an unexpected error (details in HASA Guard's log).", retryable: true);
+            return false;
+        }
         finally
         {
             TryDelete(options.WorkFolder);   // downloads, staging and backups: nothing is kept
@@ -175,7 +183,7 @@ public sealed class UpdateInstaller(UpdateInstallerOptions options, IUpdateDownl
             throw new UpdateRefusedException("HASA Guard installs only .zip packages kept beside the manifest.", retryable: true);
         if (!manifest.IsNewerThan(installed))
         {
-            Progress($"HASA Student is up to date (version {installed.ToString(3)}).");
+            Event?.Invoke(new GuardEvent(GuardEventKind.UpdateUpToDate, Message: $"HASA Student is up to date (version {installed.ToString(3)})."));
             return null;
         }
         if (manifest.SizeBytes <= 0 || manifest.SizeBytes > options.MaxPackageBytes)

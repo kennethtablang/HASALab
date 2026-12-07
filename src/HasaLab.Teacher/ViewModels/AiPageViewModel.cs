@@ -1,4 +1,4 @@
-using System.Collections.ObjectModel;
+﻿using System.Collections.ObjectModel;
 using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -81,9 +81,11 @@ public sealed partial class AiPageViewModel(ConsoleHost host, TeacherContext tea
     [RelayCommand]
     private async Task SaveSettingsAsync()
     {
-        if (!decimal.TryParse(CorrectnessPercent, NumberStyles.Number, CultureInfo.InvariantCulture, out var percent) || percent is < 0 or > 100)
+        // Whole percents: reviews store the weight with 2 decimals (0.70), and every score is worked out from that.
+        if (!decimal.TryParse(CorrectnessPercent, NumberStyles.Number, CultureInfo.InvariantCulture, out var percent) || percent is < 0 or > 100
+            || decimal.Truncate(percent) != percent)
         {
-            Error = "Correctness weight is a percentage from 0 to 100 (quality gets the rest).";
+            Error = "Correctness weight is a whole percentage from 0 to 100 (quality gets the rest).";
             return;
         }
         var settings = new AiSettings(Mode?.Value ?? MentorMode.Local, LocalEndpoint, LocalModel, CloudModel, FeedbackLanguage,

@@ -1,4 +1,4 @@
-using System.Collections.ObjectModel;
+﻿using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -151,23 +151,42 @@ public sealed partial class ReviewViewModel(ConsoleHost host, TeacherContext tea
 
     partial void OnFilterChanged(Choice<int>? value) => ApplyFilter();
 
+    /// <summary>
+    /// Rebuilds the list (also on background refreshes while HASA Mentor works). The open review stays open, with its
+    /// unsaved edits: clearing the list makes the ListBox report "nothing selected" for a moment, which must neither
+    /// save nor reload it. Only when the open row is filtered out is it saved as a draft and closed.
+    /// </summary>
     private void ApplyFilter()
     {
         var keep = SelectedRow?.Row.SubmissionId;
+        var keptState = SelectedRow?.State;
         var filter = Filter?.Value ?? 0;
-        Rows.Clear();
-        foreach (var r in _all.Where(r => filter switch
-                 {
-                     1 => r.State is ReviewState.NotStarted or ReviewState.Draft,
-                     2 => r.State == ReviewState.Approved,
-                     3 => r.State == ReviewState.Returned,
-                     4 => r.OpenClarifications > 0,
-                     _ => true,
-                 }))
-            Rows.Add(View(r));
         _showing = true;
-        SelectedRow = Rows.FirstOrDefault(r => r.Row.SubmissionId == keep);
-        _showing = false;
+        try
+        {
+            Rows.Clear();
+            foreach (var r in _all.Where(r => filter switch
+                     {
+                         1 => r.State is ReviewState.NotStarted or ReviewState.Draft,
+                         2 => r.State == ReviewState.Approved,
+                         3 => r.State == ReviewState.Returned,
+                         4 => r.OpenClarifications > 0,
+                         _ => true,
+                     }))
+                Rows.Add(View(r));
+            SelectedRow = Rows.FirstOrDefault(r => r.Row.SubmissionId == keep);
+        }
+        finally
+        {
+            _showing = false;
+        }
+        if (SelectedRow is null && _detail is not null)
+        {
+            if (IsDirty && CanEdit && SessionEnded) _ = SaveCoreAsync(approve: false, quiet: true);   // the draft is taken before it returns
+            Clear();
+        }
+        else if (SelectedRow is { } row && row.State != keptState && !IsDirty)
+            _ = OpenAsync(row.Row.SubmissionId);   // e.g. the AI's draft arrived for the open row: show it (nothing unsaved to lose)
     }
 
     private static ReviewRowView View(ReviewRow r)
@@ -200,7 +219,7 @@ public sealed partial class ReviewViewModel(ConsoleHost host, TeacherContext tea
 
     partial void OnSelectedRowChanged(ReviewRowView? value)
     {
-        if (_showing && value is not null && _detail?.Row.SubmissionId == value.Row.SubmissionId) return;
+        if (_showing && (value is null || _detail?.Row.SubmissionId == value.Row.SubmissionId)) return;   // a list rebuild, not a new choice
         Clear();
         if (value is null) return;
         _ = OpenAsync(value.Row.SubmissionId);
@@ -222,7 +241,7 @@ public sealed partial class ReviewViewModel(ConsoleHost host, TeacherContext tea
         TestsText = d.TotalTests > 0 ? $"Tests: {d.PassedTests} / {d.TotalTests} passed · {VerdictText.Of(d.Row.Verdict)} · {d.Row.Score:0.##} / {d.Row.Points:0.##} points"
             : $"{VerdictText.Of(d.Row.Verdict)} · {d.Row.Score:0.##} / {d.Row.Points:0.##} points";
         CompileOutput = string.IsNullOrWhiteSpace(d.CompileOutput) ? null : d.CompileOutput;
-        Remark = d.ReplacedByNewAi ? "A newer AI evaluation (Regenerate) replaced the scores you saved earlier; your comment is kept."
+        Remark = d.ReplacedByNewAi ? "A newer AI evaluation (Regenerate) replaced the scores you saved earlier; your comment is kept. Approve it again before returning it."
             : d.QualityCapped ? "No test passed, so code quality counts 0 (AI page: \"Quality points need at least one passed test\")."
             : d.AiEvaluationId is null && d.Row.ProblemType != ProblemType.FillBlanks ? "No AI draft: grade by hand, or return it with the test score alone."
             : null;

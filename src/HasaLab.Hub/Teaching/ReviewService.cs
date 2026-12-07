@@ -1,4 +1,4 @@
-using System.Text.Json;
+﻿using System.Text.Json;
 using HasaLab.Core.Entities;
 using HasaLab.Core.Enums;
 using HasaLab.Data;
@@ -332,6 +332,23 @@ public sealed class ReviewService(HasaLabDbContext db, IHubContext<LabHub, ILabH
     // ── Return Work (FR-T-32) ────────────────────────────────────────────────────────────
 
     /// <summary>
+    /// Ending a session makes connected students' PCs send their last code (FR-T-17), accepted for
+    /// <see cref="SubmissionLimits.FinalSubmitGrace"/>. Until those are in and judged, a student's final submission may
+    /// still change, so nothing is returned yet.
+    /// </summary>
+    private async Task RefuseWhileFinalsArriveAsync(int id, CancellationToken ct)
+    {
+        if (await db.Submissions.AnyAsync(s => s.SessionStudent.LabSessionId == id && s.Verdict == Verdict.Pending, ct))
+            throw new AccountException(ErrorCodes.InvalidRequest, "Some submissions are still being judged. Try again in a moment.");
+        var endedAt = await db.LabSessions.Where(s => s.LabSessionId == id).Select(s => s.EndedAt).SingleAsync(ct);
+        var arriving = endedAt is { } ended && Now - ended < SubmissionLimits.FinalSubmitGrace
+                       && connections.All.Any(c => c.LabSessionId == id);
+        if (arriving)
+            throw new AccountException(ErrorCodes.InvalidRequest,
+                "Students' PCs are still sending their last code (up to 2 minutes after the session ends). Try again in a moment.");
+    }
+
+    /// <summary>
     /// Returns approved work to the students: the given submissions, or the whole session. With
     /// <paramref name="approveAll"/> ("Approve all and return") unreviewed work is approved as it stands first: HASA
     /// Mentor's draft, or the test score alone when there is no AI draft; work the AI is still evaluating is skipped.
@@ -342,6 +359,7 @@ public sealed class ReviewService(HasaLabDbContext db, IHubContext<LabHub, ILabH
         var session = await OwnSessionAsync(teacherId, labSessionId, ct);
         if (session.Status != LabSessionStatus.Ended)
             throw new AccountException(ErrorCodes.InvalidRequest, "End the session first: students can still submit until then.");
+        await RefuseWhileFinalsArriveAsync(labSessionId, ct);
         var rows = (await RowsAsync(labSessionId, ct)).Where(r => submissionIds is null || submissionIds.Contains(r.SubmissionId)).ToList();
         if (submissionIds is not null && rows.Count != submissionIds.Distinct().Count())
             throw new AccountException(ErrorCodes.NotFound, "Only each student's final submission per problem can be returned.", 404);

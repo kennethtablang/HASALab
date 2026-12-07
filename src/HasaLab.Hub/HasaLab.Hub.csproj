@@ -21,4 +21,8 @@
     <!-- Official judging on the teacher PC (spec 12.4: the Hub references Judge) -->
     <ProjectReference Include="..\HasaLab.Judge\HasaLab.Judge.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <!-- Tests raise LabEvents directly (e.g. a submission judged after its session ended). -->
+    <InternalsVisibleTo Include="HasaLab.Hub.Tests" />
+  </ItemGroup>
 </Project>

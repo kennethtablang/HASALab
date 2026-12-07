@@ -1,4 +1,4 @@
-using System.Diagnostics;
+﻿using System.Diagnostics;
 using System.IO.Compression;
 using System.Security.Cryptography;
 using System.Text;
@@ -198,6 +198,27 @@ public sealed class UpdateInstallerTests : IDisposable
         Assert.False(await Installer().RunAsync(Student, Feed, TestContext.Current.CancellationToken));
         AssertUnchanged();
         Assert.DoesNotContain(_events, e => e.Kind == GuardEventKind.UpdateReady);
+        Assert.Contains("up to date", Assert.Single(_events, e => e.Kind == GuardEventKind.UpdateUpToDate).Message);   // HASA Student stops waiting
+    }
+
+    [Fact]
+    public async Task An_unexpected_error_still_ends_the_request_with_a_failure_and_a_retry_pause()
+    {
+        // Signed, but missing its SHA-256: not one of the expected failures.
+        var package = Zip(GoodPackage());
+        Publish(NewerVersion, package);
+        var json = System.Text.Json.Nodes.JsonNode.Parse(_feed.Files[Feed + "manifest.json"])!.AsObject();
+        json.Remove("sha256");
+        var bytes = Encoding.UTF8.GetBytes(json.ToJsonString());
+        _feed.Files[Feed + "manifest.json"] = bytes;
+        _feed.Files[Feed + "manifest.json.sig"] = Encoding.ASCII.GetBytes(UpdateSignature.Sign(bytes, _publisher));
+
+        var installer = Installer();
+        Assert.False(await installer.RunAsync(Student, Feed, TestContext.Current.CancellationToken));
+        AssertUnchanged();
+        Assert.Contains("unexpected error", FailureMessage);
+        Assert.False(await installer.RunAsync(Student, Feed, TestContext.Current.CancellationToken));
+        Assert.Contains("Try again in a few minutes", FailureMessage);   // the retry pause applies
     }
 
     [Fact]

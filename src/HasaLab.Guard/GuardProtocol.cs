@@ -1,4 +1,4 @@
-using System.Text.Json;
+﻿using System.Text.Json;
 using System.Text.Json.Serialization;
 using HasaLab.Core.Enums;
 
@@ -65,8 +65,11 @@ public enum GuardRequestKind
 
 public sealed record GuardRequest(GuardRequestKind Kind, GuardPolicy? Policy = null, string? Code = null, string? Reason = null, string? Feed = null);
 
-/// <summary><c>Update*</c>: progress of <see cref="GuardRequestKind.InstallUpdate"/>; <c>UpdateReady</c> means "close HASA Student now".</summary>
-public enum GuardEventKind { Status, Violation, Released, Error, UpdateProgress, UpdateReady, UpdateFailed }
+/// <summary>
+/// <c>Update*</c>: progress of <see cref="GuardRequestKind.InstallUpdate"/>; <c>UpdateReady</c> means "close HASA Student now";
+/// <c>UpdateFailed</c> and <c>UpdateUpToDate</c> (nothing newer on the feed) end the request.
+/// </summary>
+public enum GuardEventKind { Status, Violation, Released, Error, UpdateProgress, UpdateReady, UpdateFailed, UpdateUpToDate }
 
 /// <param name="RestartExplorer">After a strict lockdown: HASA Student starts Explorer again for the user.</param>
 public sealed record GuardEvent(GuardEventKind Kind, bool Engaged = false, string? Message = null, ViolationType? Violation = null,

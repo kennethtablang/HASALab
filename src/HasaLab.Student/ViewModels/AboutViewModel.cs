@@ -1,4 +1,4 @@
-using System.IO;
+﻿using System.IO;
 using System.Net.Http;
 using System.Runtime.InteropServices;
 using System.Text.Json.Nodes;
@@ -321,6 +321,13 @@ public sealed partial class AboutViewModel : ObservableObject
                 _guardWait?.Cancel();
                 UpdateStatus = $"Installing version {e.Message}… HASA Student will restart.";
                 ShutdownRequested?.Invoke();   // HASA Guard replaces the files once this window has closed
+                break;
+            case GuardEventKind.UpdateUpToDate:
+                _guardWait?.Cancel();
+                IsBusy = false;
+                UpdateFailed = false;
+                IsUpdateAvailable = false;
+                UpdateStatus = e.Message ?? "HASA Student is up to date.";
                 break;
             case GuardEventKind.UpdateFailed:
                 _guardWait?.Cancel();

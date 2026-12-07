@@ -1,4 +1,4 @@
-using System.Text.Json;
+﻿using System.Text.Json;
 using HasaLab.Core.Entities;
 using HasaLab.Data;
 using HasaLab.Hub.Accounts;
@@ -59,8 +59,8 @@ public sealed record AiSettings(
             throw new AccountException(ErrorCodes.InvalidRequest, "Give the local model's name, e.g. qwen2.5-coder:7b.");
         if (!FeedbackLanguages.Contains(settings.FeedbackLanguage))
             throw new AccountException(ErrorCodes.InvalidRequest, "Feedback language must be English, Filipino or Taglish.");
-        if (settings.CorrectnessWeight is < 0m or > 1m)
-            throw new AccountException(ErrorCodes.InvalidRequest, "The correctness weight must be between 0% and 100%.");
+        if (settings.CorrectnessWeight is < 0m or > 1m || decimal.Round(settings.CorrectnessWeight, 2) != settings.CorrectnessWeight)
+            throw new AccountException(ErrorCodes.InvalidRequest, "The correctness weight must be a whole percentage from 0% to 100%.");   // reviews keep it as 0.70
         var clean = settings with { LocalEndpoint = settings.LocalEndpoint.Trim(), LocalModel = settings.LocalModel.Trim(), CloudModel = string.IsNullOrWhiteSpace(settings.CloudModel) ? null : settings.CloudModel.Trim() };
         var row = await db.AppSettings.SingleOrDefaultAsync(a => a.Key == SettingKey, ct);
         var json = JsonSerializer.Serialize(clean, Json);
@@ -160,8 +160,8 @@ public sealed class RubricService(HasaLabDbContext db)
                      ?? throw new AccountException(ErrorCodes.NotFound, "Only your own rubrics can be deleted.", 404);
         if (await db.ActivityProblems.AnyAsync(ap => ap.RubricId == rubricId, ct))
             throw new AccountException(ErrorCodes.InvalidRequest, "An activity uses this rubric. Choose another rubric there first.");
-        if (await db.AiEvaluations.AnyAsync(e => e.RubricId == rubricId, ct))
-            throw new AccountException(ErrorCodes.InvalidRequest, "Submissions were evaluated with this rubric, so it's kept for the record.");
+        if (await db.AiEvaluations.AnyAsync(e => e.RubricId == rubricId, ct) || await db.SubmissionReviews.AnyAsync(r => r.RubricId == rubricId, ct))
+            throw new AccountException(ErrorCodes.InvalidRequest, "Submissions were evaluated or reviewed with this rubric, so it's kept for the record.");
         db.RubricCriteria.RemoveRange(rubric.Criteria);
         db.Rubrics.Remove(rubric);
         await db.SaveChangesAsync(ct);

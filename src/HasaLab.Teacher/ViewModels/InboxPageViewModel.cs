@@ -1,4 +1,4 @@
-using System.Collections.ObjectModel;
+﻿using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using HasaLab.Hub.Teaching;
@@ -33,12 +33,14 @@ public sealed partial class InboxPageViewModel(ConsoleHost host, TeacherContext 
         if (!await RunAsync(async () => items = await host.RunAsync<ReviewService, List<ClarificationItem>>(r => r.InboxAsync(teacher.TeacherId)), busy: false))
             return;
         var keep = Selected?.Item.ClarificationId;
+        var draft = Reply;   // a new question reloads the list; the answer being typed must survive it
         Items.Clear();
         foreach (var i in items!) Items.Add(new InboxRow(i, i.CreatedAt.ToLocalTime().ToString("MMM d, h:mm tt"), i.RepliedAt is null));
         var open = items.Count(i => i.RepliedAt is null);
         Summary = items.Count == 0 ? "No questions yet. Students can ask about work you returned (My Work → Request clarification)."
             : $"{open} waiting for your answer · {items.Count - open} answered";
         Selected = Items.FirstOrDefault(i => i.Item.ClarificationId == keep) ?? Items.FirstOrDefault(i => i.IsOpen);
+        if (keep is not null && Selected?.Item.ClarificationId == keep && Selected.IsOpen) Reply = draft;
         UnansweredChanged?.Invoke(open);
     }
 
