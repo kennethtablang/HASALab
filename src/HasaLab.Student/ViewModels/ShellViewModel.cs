@@ -442,7 +442,7 @@ public sealed partial class ShellViewModel : ObservableObject
 
     partial void OnWorkspaceChanging(WorkspaceViewModel value) => Workspace?.SaveDrafts();
 
-    partial void OnWorkspaceChanged(WorkspaceViewModel? oldValue, WorkspaceViewModel newValue)
+    partial void OnWorkspaceChanged(WorkspaceViewModel oldValue, WorkspaceViewModel newValue)   // oldValue is null the first time (checked below)
     {
         if (oldValue is not null) oldValue.IsTemporarilyHidden = false;
         newValue.IsTemporarilyHidden = TemporaryShield is not null;
